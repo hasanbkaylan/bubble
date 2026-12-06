@@ -365,6 +365,60 @@
 
             <section class="space-y-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
               <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Ses Motoru (TTS) Seçimi</h3>
+                <span class="text-[10px] text-slate-400">4 Motor + Otomatik Yedek</span>
+              </div>
+              <div id="ttsEngineCards" class="grid grid-cols-2 gap-2">
+                <button type="button" data-tts="elevenlabs" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">ElevenLabs</p>
+                  <p class="text-[10px] text-slate-400">Ultra Doğal • API</p>
+                </button>
+                <button type="button" data-tts="streamelements" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Polly Neural (Filiz)</p>
+                  <p class="text-[10px] text-slate-400">Ücretsiz • API'siz TR</p>
+                </button>
+                <button type="button" data-tts="groq-orpheus" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Groq Orpheus</p>
+                  <p class="text-[10px] text-slate-400">Groq Key • İfadeli EN</p>
+                </button>
+                <button type="button" data-tts="browser" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Tarayıcı / Google</p>
+                  <p class="text-[10px] text-slate-400">Cihaz Sesi • Anlık</p>
+                </button>
+              </div>
+              <div id="extraTtsVoiceRow" class="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Polly Neural Ses</label>
+                  <select id="selPollyVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
+                    <option value="Filiz">Filiz (Türkçe Kadın)</option>
+                    <option value="Joanna">Joanna (EN Kadın)</option>
+                    <option value="Matthew">Matthew (EN Erkek)</option>
+                    <option value="Brian">Brian (UK Erkek)</option>
+                    <option value="Amy">Amy (UK Kadın)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Groq Orpheus Ses</label>
+                  <select id="selGroqTtsVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
+                    <option value="autumn">autumn (Sıcak Kadın)</option>
+                    <option value="hannah">hannah (Net Kadın)</option>
+                    <option value="diana">diana (İfadeli Kadın)</option>
+                    <option value="troy">troy (Canlı Erkek)</option>
+                    <option value="daniel">daniel (Sakin Erkek)</option>
+                    <option value="austin">austin (Genç Erkek)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-1">Tarayıcı / Cihaz Sesi (Google / Edge / Apple)</label>
+                <select id="selBrowserVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
+                  <option value="">Otomatik (En İyi Türkçe)</option>
+                </select>
+              </div>
+            </section>
+
+            <section class="space-y-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">ElevenLabs (Seslendirme)</h3>
                   <span id="elevenSavedBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">✓ Kayıtlı</span>
@@ -882,6 +936,10 @@
       groqKey: '',
       groqModel: 'llama-3.3-70b-versatile',
       groqModels: [...DEFAULT_GROQ_MODELS],
+      ttsEngine: 'elevenlabs',
+      pollyVoice: 'Filiz',
+      groqTtsVoice: 'autumn',
+      browserVoiceName: '',
       sttEngine: 'hybrid',
       elevenKey: '',
       elevenModel: 'eleven_flash_v2_5',
@@ -1122,16 +1180,22 @@
           const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
           if (myToken !== ttsPlaybackToken) { clearTimeout(safetyTimer); finishOnce(); return; }
 
-          // Prepend 220ms digital silence so mobile DAC / Bluetooth wakes BEFORE first syllable
-          const leadSamples = Math.floor(decoded.sampleRate * 0.22);
-          const tailSamples = Math.floor(decoded.sampleRate * 0.08);
+          // Prepend 360ms digital silence + 15ms fade-in so mobile DAC / Bluetooth wakes cleanly
+          const leadSamples = Math.floor(decoded.sampleRate * 0.36);
+          const tailSamples = Math.floor(decoded.sampleRate * 0.10);
+          const fadeSamples = Math.min(decoded.length, Math.floor(decoded.sampleRate * 0.015));
           const padded = ctx.createBuffer(
             decoded.numberOfChannels,
             leadSamples + decoded.length + tailSamples,
             decoded.sampleRate
           );
           for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
-            padded.getChannelData(ch).set(decoded.getChannelData(ch), leadSamples);
+            const dst = padded.getChannelData(ch);
+            const src = decoded.getChannelData(ch);
+            dst.set(src, leadSamples);
+            for (let i = 0; i < fadeSamples; i++) {
+              dst[leadSamples + i] *= (i / fadeSamples);
+            }
           }
 
           clearTimeout(safetyTimer);
@@ -1778,8 +1842,8 @@
       try {
         const searchSubject = teamInfo ? teamInfo.trName : userText;
         const newsQuery = /sonraki|gelecek|ne zaman|kiminle/.test(q)
-          ? `${searchSubject} sonraki maçı fikstür ne zaman`
-          : `${searchSubject} maçı skoru kaç kaç`;
+          ? `${searchSubject} sonraki maçı fikstür`
+          : `${searchSubject} maçı skoru`;
         const web = await fetchFreeWebResearch(newsQuery);
         newsFallbackText = web.contextText;
       } catch (e) {}
@@ -1862,11 +1926,18 @@
       ]).catch(() => {});
     }
 
+    function extractSearchKeywords(query) {
+      let s = query.replace(/[?!.,;:"'()]/g, ' ');
+      const stopRe = /\b(şu anki|şu anda|şuan|kimdir|nedir|nelerdir|neler|google'?da ara|google da ara|google'?dan bak|internette ara|internetten bak|internette|araştır|söyle|mısın|misin|musun|müsün|acaba|lütfen|bana|hakkında|ilgili|bilgi ver|son durumu|kaç kaç|bitti|ne oldu)\b/gi;
+      s = s.replace(stopRe, ' ').replace(/\s+/g, ' ').trim();
+      return s.length >= 2 ? s : query.replace(/[?!.,]/g, ' ').trim();
+    }
+
     async function fetchFreeWebResearch(query) {
-      const cleanQ = query.replace(/^(araştır|google'?da ara|internetten bak|nedir|kimdir|ne zaman|son dakika|güncel)\s+/i, '').trim() || query;
+      const cleanQ = extractSearchKeywords(query);
       const items = [];
       const contextLines = [];
-      const gNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=tr&gl=TR&ceid=TR:tr`;
+      const gNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ + ' when:14d')}&hl=tr&gl=TR&ceid=TR:tr`;
       const bingNewsUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(cleanQ)}&format=rss&mkt=tr-TR`;
 
       // 1) Google News TR (3-proxy race)
@@ -1876,7 +1947,7 @@
       const bingNewsP = fetchRssMultiProxy(bingNewsUrl, 'Bing Haberler', items, contextLines, 3);
 
       // 3) GDELT 2.0 Global & Turkish Live News API (100% Native CORS *)
-      const gdeltP = fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(cleanQ)}&mode=artlist&format=json&maxrecords=5&timespan=14d`)
+      const gdeltP = fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(cleanQ)}&mode=artlist&format=json&maxrecords=6&timespan=14d&sort=DateDesc`)
         .then(r => r.json())
         .then(d => {
           (d?.articles || []).slice(0, 4).forEach(a => {
@@ -1969,7 +2040,7 @@
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
       if (/\b(dolar|euro|btc|bitcoin|ethereum|kur|döviz)\b/.test(q)) return 'finance';
       if (/\b(maç|maçı|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|başakşehir|samsunspor|göztepe|bjk|gs|fb|ts|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona|arsenal|liverpool|chelsea|bayern|psg|inter|kiminle oynuyor)\b/.test(q)) return 'sports';
-      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar|güncel|kim kazandı|ne oldu|son durum)\b/.test(q)) return 'web';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|kim|bakanı|bakanımız|başkanı|cumhurbaşkanı|nedir|neden|nasıl çalışır|kaç yılında|fiyatı|ne kadar|güncel|kim kazandı|ne oldu|son durum|şu anki)\b/.test(q)) return 'web';
       return 'chat';
     }
 
@@ -2156,11 +2227,16 @@
       }
     }
 
+    let lastMicStopTs = 0;
     function cleanupMic() {
       cancelAnimationFrame(vadRaf);
       clearTimeout(stopTailTimer);
       if (vadContext) { vadContext.close().catch(() => {}); vadContext = null; }
-      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+        lastMicStopTs = Date.now();
+      }
       updateWaveBars(0.1);
     }
 
@@ -2270,7 +2346,7 @@ ${exprList}
 KARAKTER VE ŞAKA YETENEĞİN:
 Çok tatlı, hazırcevap, esprili ve canlı bir asistansın. Şaka istendiğinde veya sohbet uygunsa zekice, güldüren, kısa espriler yap ve ifadeni (wink, smug, happy, surprised, love vb.) buna göre seç.${searchInstr}
 
-${liveToolContext ? `CANLI İNTERNET / VERİ SONUÇLARI (Bunları kullanarak net ve doğru yanıt ver):\n${liveToolContext}\n` : ''}
+${liveToolContext ? `CANLI İNTERNET / VERİ SONUÇLARI (KESİN KURAL: Hafızana değil SADECE aşağıdaki güncel verilere göre net yanıt ver. Tarih/saat/skor uydurma! Eğer aşağıdaki verilerde net cevap yoksa dürüstçe söyle):\n${liveToolContext}\n` : ''}
 
 ZORUNLU FORMAT VE KISITLAMALAR:
 Her yanıtının EN BAŞINA içeriğin duygusuna en uygun ifadeyi [MOOD:duygu_kodu] şeklinde yaz.
@@ -2301,7 +2377,7 @@ Kurallar:
         },
         body: JSON.stringify({
           model: state.groqModel,
-          temperature: 0.78,
+          temperature: liveToolContext ? 0.22 : 0.78,
           max_tokens: 180,
           messages: [
             { role: 'system', content: buildSystemPrompt(liveToolContext, allowSearchDirective) },
@@ -2415,13 +2491,91 @@ Kurallar:
     // =========================================================================
     // 10. ELEVENLABS (WEB AUDIO API) & CHUNKED BROWSER TTS (ZERO HANG/CUTOFF)
     // =========================================================================
+    async function waitForAndroidAudioRouteSettle() {
+      if (micStream) cleanupMic();
+      const sinceMic = Date.now() - lastMicStopTs;
+      if (lastMicStopTs > 0 && sinceMic < 600) {
+        await new Promise(r => setTimeout(r, 600 - sinceMic));
+      }
+    }
+
+    async function speakWithPollyNeural(text, isFiller) {
+      const voice = state.pollyVoice || 'Filiz';
+      const chunks = text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text];
+      for (const chunk of chunks) {
+        const res = await fetch(`https://api.streamelements.com/kappa/v2/speech?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(chunk)}`);
+        if (!res.ok) throw new Error(`Polly ${res.status}`);
+        const arr = await res.arrayBuffer();
+        await new Promise(resolve => {
+          playAudioArrayBufferZeroCutoff(arr, resolve);
+        });
+      }
+      finishSpeaking(isFiller);
+    }
+
+    async function speakWithGroqOrpheus(text, isFiller) {
+      if (!state.groqKey) throw new Error('Groq key yok');
+      const parts = text.match(/.{1,190}(\s|$)/g)?.map(s => s.trim()).filter(Boolean) || [text.slice(0, 195)];
+      for (const part of parts) {
+        const res = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.groqKey}`
+          },
+          body: JSON.stringify({
+            model: 'canopylabs/orpheus-v1-english',
+            voice: state.groqTtsVoice || 'autumn',
+            input: part,
+            response_format: 'wav'
+          })
+        });
+        if (!res.ok) throw new Error(`Groq TTS ${res.status}`);
+        const arr = await res.arrayBuffer();
+        await new Promise(resolve => {
+          playAudioArrayBufferZeroCutoff(arr, resolve);
+        });
+      }
+      finishSpeaking(isFiller);
+    }
+
     async function speakText(text, isFiller = false) {
       stopAllAudioPlayback();
       setAppStatus('speaking', `${state.assistantName} konuşuyor...`);
+      await waitForAndroidAudioRouteSettle();
       await ensureAudioAwake();
 
-      if (!state.elevenKey) {
+      const engine = state.ttsEngine || 'elevenlabs';
+
+      if (engine === 'browser') {
         return speakWithBrowserFallback(text, isFiller);
+      }
+
+      if (engine === 'streamelements') {
+        try {
+          return await speakWithPollyNeural(text, isFiller);
+        } catch (err) {
+          if (!isFiller) showToast('Polly TTS hatası, tarayıcı sesine geçildi.');
+          return speakWithBrowserFallback(text, isFiller);
+        }
+      }
+
+      if (engine === 'groq-orpheus') {
+        try {
+          return await speakWithGroqOrpheus(text, isFiller);
+        } catch (err) {
+          if (!isFiller) showToast('Groq Orpheus hatası, tarayıcı sesine geçildi.');
+          return speakWithBrowserFallback(text, isFiller);
+        }
+      }
+
+      // Default: ElevenLabs -> Polly Neural -> Browser TTS fallback chain
+      if (!state.elevenKey) {
+        try {
+          return await speakWithPollyNeural(text, isFiller);
+        } catch (e) {
+          return speakWithBrowserFallback(text, isFiller);
+        }
       }
 
       try {
@@ -2457,7 +2611,7 @@ Kurallar:
           });
         });
       } catch (err) {
-        if (!isFiller) showToast('ElevenLabs hatası, tarayıcı sesine geçildi.');
+        if (!isFiller) showToast('ElevenLabs hatası, yedek sese geçildi.');
         return speakWithBrowserFallback(text, isFiller);
       }
     }
@@ -2485,7 +2639,8 @@ Kurallar:
         const chunks = text.length <= 220 ? [text] : (text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text]);
         const targetLang = state.language === 'en' ? 'en-US' : 'tr-TR';
         const voices = cachedSynthVoices.length ? cachedSynthVoices : window.speechSynthesis.getVoices();
-        const preferredVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) || null;
+        const preferredVoice = (state.browserVoiceName ? voices.find(v => v.name === state.browserVoiceName) : null)
+          || voices.find(v => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) || null;
 
         let idx = 0;
         const myToken = ttsPlaybackToken;
@@ -2811,6 +2966,30 @@ Kurallar:
       el.btnRunDiagnostics.textContent = 'Tümünü Test Et';
     }
 
+    function renderTtsCards() {
+      document.querySelectorAll('.tts-card').forEach(card => {
+        const active = card.dataset.tts === (state.ttsEngine || 'elevenlabs');
+        card.className = active
+          ? 'tts-card p-2.5 rounded-xl border border-amber-400 bg-amber-500/15 text-left transition'
+          : 'tts-card p-2.5 rounded-xl border border-white/10 bg-slate-950/60 text-left transition';
+      });
+    }
+
+    function populateBrowserVoices() {
+      const sel = document.getElementById('selBrowserVoice');
+      if (!sel || !('speechSynthesis' in window)) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return;
+      const sorted = [...voices].sort((a, b) => {
+        const aTr = a.lang.toLowerCase().startsWith('tr') ? 0 : 1;
+        const bTr = b.lang.toLowerCase().startsWith('tr') ? 0 : 1;
+        return aTr - bTr || a.name.localeCompare(b.name);
+      });
+      sel.innerHTML = '<option value="">Otomatik (En İyi Türkçe)</option>' +
+        sorted.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
+      sel.value = state.browserVoiceName || '';
+    }
+
     function renderSttCards() {
       const hasWebSpeech = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
       el.sttSupportBadge.textContent = hasWebSpeech ? 'Web Speech + Whisper Aktif' : 'Whisper Aktif';
@@ -2895,6 +3074,12 @@ Kurallar:
       el.selElevenModel.value = state.elevenModel;
       updateKeyBadges();
       updateSelectedVoiceSummary();
+      renderTtsCards();
+      populateBrowserVoices();
+      const selPolly = document.getElementById('selPollyVoice');
+      const selGroqTts = document.getElementById('selGroqTtsVoice');
+      if (selPolly) selPolly.value = state.pollyVoice || 'Filiz';
+      if (selGroqTts) selGroqTts.value = state.groqTtsVoice || 'autumn';
       renderSttCards();
       el.rngStability.value = state.stability; el.valStability.textContent = Number(state.stability).toFixed(2);
       el.rngSimilarity.value = state.similarity; el.valSimilarity.textContent = Number(state.similarity).toFixed(2);
@@ -3026,6 +3211,18 @@ Kurallar:
           document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${target}`));
         });
       });
+
+      document.getElementById('ttsEngineCards').addEventListener('click', e => {
+        const card = e.target.closest('.tts-card');
+        if (!card) return;
+        state.ttsEngine = card.dataset.tts;
+        saveState();
+        renderTtsCards();
+        showToast('Ses motoru değiştirildi!');
+      });
+      document.getElementById('selPollyVoice')?.addEventListener('change', e => { state.pollyVoice = e.target.value; saveState(); });
+      document.getElementById('selGroqTtsVoice')?.addEventListener('change', e => { state.groqTtsVoice = e.target.value; saveState(); });
+      document.getElementById('selBrowserVoice')?.addEventListener('change', e => { state.browserVoiceName = e.target.value; saveState(); });
 
       document.getElementById('sttEngineCards').addEventListener('click', e => {
         const card = e.target.closest('.stt-card');
