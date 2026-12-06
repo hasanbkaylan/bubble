@@ -258,8 +258,20 @@
             </div>
             <p id="userHeardPreview" class="hidden text-[11px] text-teal-300/90 mb-1 line-clamp-1 font-medium"></p>
             <p id="liveCaptionText" class="text-sm sm:text-[15px] text-slate-100 leading-relaxed line-clamp-4">
-              Merhaba! Ben Bubble. Hava durumu, son maçlar, dolar/altın, saat, takvim veya güncel haberleri sorabilirsin!
+              Merhaba! Ben Bubble. Hava durumu, son maçlar, dolar/altın, namaz vakti, resim çizme veya çeviri sorabilirsin!
             </p>
+          </div>
+          <div id="quickChipsRow" class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 px-0.5">
+            <button type="button" data-q="Bugün hava nasıl?" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">🌤️ Hava</button>
+            <button type="button" data-q="Süper Lig son maçlar ve skorlar" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">⚽ Maçlar</button>
+            <button type="button" data-q="Dolar, Euro ve Gram Altın kaç TL?" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">💱 Piyasa</button>
+            <button type="button" data-q="Namaz vakitleri saat kaçta?" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">🕌 Namaz</button>
+            <button type="button" data-q="Uzayda kahve içen tatlı bir kedi çiz" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">🎨 Resim Çiz</button>
+            <button type="button" data-q="Yakınımda kafe veya restoran var mı?" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">📍 Yakınımda</button>
+            <button type="button" data-q="5 dakika sayaç kur" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">⏱️ Sayaç</button>
+            <button type="button" data-q="Nefes egzersizi başlatalım" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">🧘 Nefes</button>
+            <button type="button" data-q="Akşama ne pişirsem? Tarif öner" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">🍽️ Tarif</button>
+            <button type="button" data-q="Bana komik bir şaka yap" class="quick-chip shrink-0 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[11px] text-slate-200 hover:bg-white/15 active:scale-95 transition">😄 Şaka</button>
           </div>
         </div>
       </div>
@@ -385,7 +397,8 @@
                 </div>
                 <select id="selBrainProvider" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
                   <option value="groq">Groq (Hızlı Akış + Ücretsiz Web Arama)</option>
-                  <option value="gemini">Google Gemini 2.5 Flash (Canlı Google Arama + Görsel)</option>
+                  <option value="pollinations">Pollinations AI (API'siz • Tamamen Ücretsiz)</option>
+                  <option value="gemini">Google Gemini 2.5 Flash (Opsiyonel Key)</option>
                 </select>
                 <div>
                   <label class="block text-[10px] text-slate-400 mb-1">Google Gemini API Key (Opsiyonel • Google Live için)</label>
@@ -1629,6 +1642,103 @@
         return;
       }
 
+      if (type === 'image_gen') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-fuchsia-400/35 backdrop-blur-xl p-3 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/50 text-white text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300 mb-1.5 pr-6 truncate">🎨 AI Görsel (API'siz)</p>
+            <a href="${data.url}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden bg-slate-900/80 border border-white/10">
+              <img src="${data.url}" alt="AI Görsel" class="w-full h-36 object-cover" />
+            </a>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'translate') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-cyan-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1 pr-6 truncate">🌍 Çeviri (${data.langLabel || ''})</p>
+            <p class="text-[11px] text-slate-400 truncate">${data.source || ''}</p>
+            <p class="text-sm font-bold text-white mt-1 leading-snug">${data.translated || ''}</p>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'prayer') {
+        const rows = (data.timings || []).map(t => `
+          <div class="flex items-center justify-between text-[11px] py-0.5 border-b border-white/10 last:border-0">
+            <span class="text-slate-300">${t.label}</span>
+            <span class="font-bold text-emerald-300 tabular-nums">${t.time}</span>
+          </div>`).join('');
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-emerald-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1 pr-6 truncate">🕌 ${data.city || 'Namaz Vakitleri'}</p>
+            <div>${rows}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'places') {
+        const list = (data.places || []).slice(0, 4).map(pl => `
+          <a href="${pl.mapUrl}" target="_blank" rel="noopener" class="block py-1 border-b border-white/10 last:border-0 hover:text-teal-300">
+            <p class="text-[11px] font-semibold text-white truncate">${pl.name}</p>
+            <p class="text-[9px] text-slate-400 truncate">${pl.dist} • Haritada Aç →</p>
+          </a>`).join('');
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-teal-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-teal-300 mb-1 pr-6 truncate">📍 Yakınımdaki Yerler</p>
+            <div>${list}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'recipe') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-orange-400/35 backdrop-blur-xl p-3 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/50 text-white text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-orange-300 mb-1.5 pr-6 truncate">🍽️ ${data.name || 'Günün Tarifi'}</p>
+            <div class="flex items-center gap-2.5">
+              ${data.thumb ? `<img src="${data.thumb}" alt="${data.name}" class="w-14 h-14 rounded-xl object-cover shrink-0" />` : ''}
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold text-white truncate">${data.category || ''}</p>
+                <p class="text-[10px] text-slate-300 line-clamp-2">${data.ingredients || ''}</p>
+              </div>
+            </div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'qr') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-indigo-400/35 backdrop-blur-xl p-3.5 shadow-2xl text-center">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-2 pr-6 truncate">📱 QR Kod</p>
+            <img src="${data.url}" alt="QR" class="w-28 h-28 mx-auto rounded-xl bg-white p-1" />
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'breathe') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-teal-400/35 backdrop-blur-xl p-3.5 shadow-2xl text-center">
+            <button type="button" onclick="window.__stopBreathWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-teal-300 mb-1 pr-6">🧘 4-7-8 Nefes</p>
+            <p id="breathPhaseText" class="text-base font-extrabold text-white mt-1">Nefes Al (4 sn)</p>
+            <p class="text-[10px] text-slate-300 mt-1">Omuzlarını gevşet ve ritmi takip et</p>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
       if (type === 'web') {
         const items = (data.items || []).slice(0, 3);
         const list = items.map(it => `
@@ -2391,11 +2501,149 @@
       return null;
     }
 
+    // =========================================================================
+    // 7B. API-LESS SUPER-ASSISTANT SKILLS (PRAYER, TRANSLATE, PLACES, RECIPE, QR, IMAGE, BREATHE)
+    // =========================================================================
+    let breathIntervalHandle = null;
+    window.__stopBreathWidget = () => {
+      if (breathIntervalHandle) { clearInterval(breathIntervalHandle); breathIntervalHandle = null; }
+      clearStageWidget();
+    };
+
+    function startBreathingExercise() {
+      if (breathIntervalHandle) clearInterval(breathIntervalHandle);
+      showStageWidget('breathe', {});
+      const phases = [
+        { text: 'Nefes Al (4 sn)', ms: 4000, mood: 'idle' },
+        { text: 'Nefesini Tut (7 sn)', ms: 7000, mood: 'sleepy' },
+        { text: 'Yavaşça Ver (8 sn)', ms: 8000, mood: 'happy' }
+      ];
+      let idx = 0;
+      const runPhase = () => {
+        const elPhase = document.getElementById('breathPhaseText');
+        if (!elPhase) { clearTimeout(breathIntervalHandle); breathIntervalHandle = null; return; }
+        const ph = phases[idx % phases.length];
+        elPhase.textContent = ph.text;
+        setExpression(ph.mood);
+        idx++;
+        breathIntervalHandle = setTimeout(runPhase, ph.ms);
+      };
+      runPhase();
+    }
+
+    async function fetchPrayerTimes(userText) {
+      let city = state.geoCoords?.city || 'Istanbul';
+      const cands = extractCityCandidates(userText).filter(w => !/namaz|vakit|vakti|ezan|akşam|sabah|öğle|ikindi|yatsı|imsak|iftar|sahur|saat/i.test(w));
+      if (cands[0]) city = cands[0];
+      const res = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=Turkey&method=13`);
+      if (!res.ok) throw new Error('Namaz vakti alınamadı');
+      const data = await res.json();
+      const t = data.data?.timings;
+      if (!t) throw new Error('Namaz vakti boş');
+      return {
+        city,
+        timings: [
+          { label: 'İmsak', time: t.Fajr },
+          { label: 'Güneş', time: t.Sunrise },
+          { label: 'Öğle', time: t.Dhuhr },
+          { label: 'İkindi', time: t.Asr },
+          { label: 'Akşam', time: t.Maghrib },
+          { label: 'Yatsı', time: t.Isha }
+        ]
+      };
+    }
+
+    async function fetchFreeTranslate(userText) {
+      const q = userText.toLowerCase();
+      let target = 'en';
+      let langLabel = 'İngilizce';
+      if (/almanca/.test(q)) { target = 'de'; langLabel = 'Almanca'; }
+      else if (/fransızca/.test(q)) { target = 'fr'; langLabel = 'Fransızca'; }
+      else if (/ispanyolca/.test(q)) { target = 'es'; langLabel = 'İspanyolca'; }
+      else if (/arapça/.test(q)) { target = 'ar'; langLabel = 'Arapça'; }
+      else if (/rusça/.test(q)) { target = 'ru'; langLabel = 'Rusça'; }
+      else if (/türkçe/.test(q)) { target = 'tr'; langLabel = 'Türkçe'; }
+
+      let phrase = userText
+        .replace(/^(.*?)(?:çevir|tercüme et|demek|nedir|nasıl denir)\s*[:\-]?\s*/i, '')
+        .replace(/\s*(?:ingilizceye|almancaya|fransızcaya|ispanyolcaya|arapçaya|rusçaya|türkçeye|ingilizcesi|almancası|fransızcası)\s*(?:ne|nedir|nasıl denir|çevir)?/gi, '')
+        .trim();
+      if (!phrase || phrase.length < 2) phrase = userText;
+      const srcLang = target === 'tr' ? 'en' : 'tr';
+      const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(phrase)}&langpair=${srcLang}|${target}`);
+      if (!res.ok) throw new Error('Çeviri başarısız');
+      const data = await res.json();
+      const translated = data.responseData?.translatedText || '';
+      return { source: phrase, translated, langLabel };
+    }
+
+    async function fetchNearbyPlaces(userText) {
+      if (!state.geoCoords?.lat || !state.geoCoords?.lon) {
+        await detectUserLocation(true);
+      }
+      const lat = state.geoCoords?.lat;
+      const lon = state.geoCoords?.lon;
+      if (!lat || !lon) throw new Error('Konum bilgisi yok');
+      const q = userText.toLowerCase();
+      let amenity = 'cafe';
+      if (/eczane/.test(q)) amenity = 'pharmacy';
+      else if (/hastane|klinik/.test(q)) amenity = 'hospital';
+      else if (/restoran|yemek|lokanta/.test(q)) amenity = 'restaurant';
+      else if (/banka|atm/.test(q)) amenity = 'atm';
+      else if (/market|bakkal/.test(q)) amenity = 'supermarket';
+
+      const overpassQ = `[out:json][timeout:10];node(around:2000,${lat},${lon})["amenity"="${amenity}"];out 6;`;
+      const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQ)}`);
+      if (!res.ok) throw new Error('Yakın yerler alınamadı');
+      const data = await res.json();
+      const places = (data.elements || [])
+        .filter(e => e.tags?.name)
+        .slice(0, 5)
+        .map(e => {
+          const dLat = (e.lat - lat) * 111000;
+          const dLon = (e.lon - lon) * 111000 * Math.cos(lat * Math.PI / 180);
+          const distM = Math.round(Math.hypot(dLat, dLon));
+          return {
+            name: e.tags.name,
+            dist: distM < 1000 ? `${distM} m` : `${(distM / 1000).toFixed(1)} km`,
+            mapUrl: `https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}`
+          };
+        });
+      return places;
+    }
+
+    async function fetchRandomRecipe() {
+      const res = await fetch('https://www.themealdb.com/api/json/v1/1/random.php');
+      if (!res.ok) throw new Error('Tarif alınamadı');
+      const data = await res.json();
+      const m = data.meals?.[0];
+      if (!m) throw new Error('Tarif yok');
+      const ings = [];
+      for (let i = 1; i <= 6; i++) {
+        if (m[`strIngredient${i}`]) ings.push(m[`strIngredient${i}`]);
+      }
+      return {
+        name: m.strMeal,
+        category: `${m.strArea || ''} • ${m.strCategory || ''}`.trim(),
+        thumb: m.strMealThumb,
+        ingredients: ings.join(', '),
+        instructions: (m.strInstructions || '').slice(0, 350)
+      };
+    }
+
     function detectLocalIntent(text) {
       const q = text.toLowerCase();
       if (/(sayaç|zamanlayıcı|alarm|geri sayım)/.test(q) && /\d+/.test(q)) return 'timer';
       if (/(not al|not ekle|listeye ekle|notlarım|notları göster|notları temizle|notları sil)/.test(q)) return 'notes';
       if (tryLocalCalcOrConvert(text)) return 'calc';
+      if (/(resim çiz|görsel oluştur|fotoğraf oluştur|çiz bana|resmini çiz)/.test(q)) return 'image_gen';
+      if (/(qr kod|karekod)/.test(q)) return 'qr';
+      if (/(nefes egzersiz|rahatlat beni|stres|panik)/.test(q)) return 'breathe';
+      if (/(namaz|ezan|iftar|sahur|imsak|yatsı|ikindi|öğle)/.test(q)) return 'prayer';
+      if (/(çevir|tercüme|ingilizcesi|almancası|fransızcası|ispanyolcası|nasıl denir)/.test(q)) return 'translate';
+      if (/(yakınımda|en yakın|yakındaki|etrafta|civarında)/.test(q)) return 'places';
+      if (/(ne pişirsem|yemek tarifi|tarif öner|rastgele yemek)/.test(q)) return 'recipe';
+      if (/(yazı tura|zar at|sayı tut)/.test(q)) return 'fun_dice';
       if (/\b(saat kaç|saati söyle|saat ne|kaç oldu saat)\b/.test(q)) return 'clock';
       if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
@@ -2730,6 +2978,23 @@ Kurallar:
       playThinkingChime();
     }
 
+    async function callPollinationsChat(recentMessages, liveToolContext) {
+      const res = await fetch('https://text.pollinations.ai/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai',
+          messages: [
+            { role: 'system', content: buildSystemPrompt(liveToolContext, false) },
+            ...recentMessages
+          ]
+        })
+      });
+      if (!res.ok) throw new Error(`Pollinations ${res.status}`);
+      const txt = await res.text();
+      return txt || '[MOOD:unsure] Yanıt alınamadı.';
+    }
+
     async function callGeminiChat(recentMessages, liveToolContext, imageDataUrl = null) {
       const contents = recentMessages.map((m, idx) => {
         const parts = [{ text: m.content }];
@@ -2844,11 +3109,7 @@ Kurallar:
     async function handleUserMessage(userText) {
       await ensureAudioAwake();
       const useGemini = state.brainProvider === 'gemini' && Boolean(state.geminiKey);
-      if (!useGemini && !state.groqKey) {
-        showToast('Önce Ayarlar’dan Groq veya Gemini API anahtarını gir.');
-        openSettings();
-        return;
-      }
+      const usePollinations = state.brainProvider === 'pollinations' || (!useGemini && !state.groqKey);
 
       const attachedImg = state.pendingImageDataUrl;
       state.pendingImageDataUrl = null;
@@ -2891,6 +3152,86 @@ Kurallar:
           showStageWidget('calc', calc);
           liveToolContext = `Hesap sonucu hazır: ${calc.expr} = ${calc.result}. Bunu kısa ve tatlı bir şekilde söyle.`;
         }
+      } else if (intent === 'fun_dice') {
+        const q = userText.toLowerCase();
+        let ans = '';
+        if (/yazı tura/.test(q)) ans = Math.random() < 0.5 ? 'Yazı geldi!' : 'Tura geldi!';
+        else if (/zar/.test(q)) ans = `Zar attım: ${Math.floor(Math.random() * 6) + 1} geldi!`;
+        else ans = `Tuttuğum sayı: ${Math.floor(Math.random() * 100) + 1}!`;
+        state.messages.push({ role: 'assistant', content: ans, mood: 'wink', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        setExpression('wink');
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'breathe') {
+        startBreathingExercise();
+        const ans = 'Harika, şimdi 4 saniye nefes al, 7 saniye tut ve 8 saniyede yavaşça ver.';
+        state.messages.push({ role: 'assistant', content: ans, mood: 'sleepy', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'qr') {
+        const dataStr = userText.replace(/.*?(?:qr kod|karekod)\s*(?:oluştur|yap)?\s*[:\-]?\s*/i, '').trim() || 'https://bkaylan.github.io';
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(dataStr)}`;
+        showStageWidget('qr', { url: qrUrl });
+        const ans = `${dataStr} için QR kodunu ekranda oluşturdum!`;
+        state.messages.push({ role: 'assistant', content: ans, mood: 'happy', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        setExpression('happy');
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'image_gen') {
+        playFillerNonBlocking('Fırçamı elime aldım, hayalindeki görseli çiziyorum!');
+        const promptText = userText.replace(/(resim çiz|görsel oluştur|fotoğraf oluştur|çiz bana|resmini çiz|bana)/gi, '').trim() || 'cute futuristic robot cat';
+        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=512&height=512&nologo=true&seed=${Math.floor(Math.random() * 9999)}`;
+        showStageWidget('image_gen', { url: imgUrl });
+        const ans = 'İşte istediğin görseli çizdim ve ekrana koydum! Nasıl olmuş?';
+        state.messages.push({ role: 'assistant', content: ans, mood: 'love', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        setExpression('love');
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'translate') {
+        playFillerNonBlocking('Hemen çeviriyorum...');
+        try {
+          const tr = await fetchFreeTranslate(userText);
+          showStageWidget('translate', tr);
+          liveToolContext = `Çeviri sonucu (${tr.langLabel}): "${tr.source}" -> "${tr.translated}". Bunu sesli ve net söyle.`;
+        } catch (e) {}
+      } else if (intent === 'prayer') {
+        playFillerNonBlocking('Namaz vakitlerine bakıyorum...');
+        try {
+          const pr = await fetchPrayerTimes(userText);
+          showStageWidget('prayer', pr);
+          const listStr = pr.timings.map(t => `${t.label} ${t.time}`).join(', ');
+          liveToolContext = `${pr.city} namaz vakitleri: ${listStr}.`;
+        } catch (e) {
+          liveToolContext = 'Namaz vakitleri şu an alınamadı.';
+        }
+      } else if (intent === 'places') {
+        playFillerNonBlocking('Çevrendeki yerleri haritada tarıyorum...');
+        try {
+          const pls = await fetchNearbyPlaces(userText);
+          if (pls.length > 0) {
+            showStageWidget('places', { places: pls });
+            liveToolContext = `Yakınındaki yerler: ${pls.map(x => `${x.name} (${x.dist})`).join(', ')}.`;
+          } else {
+            liveToolContext = '2 km çevrede uygun mekan bulunamadı.';
+          }
+        } catch (e) {
+          liveToolContext = 'Konum izni olmadan yakındaki yerleri bulamıyorum.';
+        }
+      } else if (intent === 'recipe') {
+        playFillerNonBlocking('Mutfak defterimi karıştırıyorum...');
+        try {
+          const rec = await fetchRandomRecipe();
+          showStageWidget('recipe', rec);
+          liveToolContext = `Önerilen yemek: ${rec.name} (${rec.category}). Malzemeler: ${rec.ingredients}. Bunu Türkçe iştah açıcı şekilde özetle.`;
+        } catch (e) {}
       } else if (intent === 'clock') {
         showStageWidget('clock', {});
         const now = new Date();
@@ -2949,7 +3290,9 @@ Kurallar:
 
         let rawReply = useGemini
           ? await callGeminiChat(recent, liveToolContext, attachedImg)
-          : await callGroqChat(recent, liveToolContext, !liveToolContext && !attachedImg, streamPreview, attachedImg);
+          : (usePollinations && !attachedImg
+              ? await callPollinationsChat(recent, liveToolContext)
+              : await callGroqChat(recent, liveToolContext, !liveToolContext && !attachedImg, streamPreview, attachedImg));
 
         // Layer 2: If LLM requested [SEARCH: query], run live web search now!
         const searchMatch = rawReply.match(/\[SEARCH:\s*([^\]]+)\]/i);
@@ -3646,6 +3989,13 @@ Kurallar:
         saveState();
         syncUiWithState();
         showToast(state.handsFree ? 'Sürekli sohbet modu açık!' : 'Sürekli sohbet modu kapalı.');
+      });
+
+      document.querySelectorAll('.quick-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-q');
+          if (q) handleUserMessage(q);
+        });
       });
 
       el.btnToggleKeyboard.addEventListener('click', () => {
