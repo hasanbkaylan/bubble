@@ -86,12 +86,37 @@
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
     }
+    @keyframes widgetPopIn {
+      0% { opacity: 0; transform: translateY(10px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
 
     .avatar-stage {
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Corner-tucked mode when Clock / Calendar / Weather / Sports widget is visible */
+    .stage-has-widget #stageVisualRow {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+    }
+    .stage-has-widget #blobatarMount {
+      width: 92px !important;
+      height: 92px !important;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #blobatarMount {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .widget-animate-in {
+      animation: widgetPopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .listen-ring {
@@ -188,24 +213,29 @@
     </header>
 
     <!-- Main Stage -->
-    <main class="flex-1 flex flex-col items-center justify-between px-4 py-2 min-h-0 relative z-10">
-      <button id="apiAlertBanner" type="button" class="hidden max-w-sm w-full px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition">
+    <main id="mainStage" class="flex-1 flex flex-col items-center justify-between px-4 py-2 min-h-0 relative z-10">
+      <button id="apiAlertBanner" type="button" class="hidden max-w-sm w-full px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition shrink-0">
         <span class="truncate font-medium">Groq API anahtarı girilmedi — Ayarlar'dan ekle</span>
         <span class="shrink-0 font-semibold underline">Aç</span>
       </button>
 
-      <!-- Blobatar Centerpiece -->
+      <!-- Blobatar Centerpiece + Corner-Tucked Smart Widget Area -->
       <div class="flex-1 flex flex-col items-center justify-center w-full max-w-md min-h-0">
-        <div id="avatarStage" class="avatar-stage">
-          <div class="listen-ring listen-ring-1"></div>
-          <div class="listen-ring listen-ring-2"></div>
-          <div class="think-ring"></div>
-          <div id="speakAura" class="speak-aura"></div>
-          <div id="blobatarMount" class="w-[220px] h-[220px] sm:w-[250px] sm:h-[250px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"></div>
+        <div id="stageVisualRow" class="flex flex-col items-center justify-center w-full transition-all duration-300">
+          <div id="avatarStage" class="avatar-stage shrink-0">
+            <div class="listen-ring listen-ring-1"></div>
+            <div class="listen-ring listen-ring-2"></div>
+            <div class="think-ring"></div>
+            <div id="speakAura" class="speak-aura"></div>
+            <div id="blobatarMount" class="w-[210px] h-[210px] sm:w-[240px] sm:h-[240px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"></div>
+          </div>
+
+          <!-- Dynamic Smart Widget (Clock, Calendar, Weather, Sports, Web Sources) -->
+          <div id="stageWidgetContainer" class="hidden flex-1 min-w-0 max-w-[290px] w-full"></div>
         </div>
 
         <!-- Audio / Mic Level Visualizer -->
-        <div id="waveBars" class="flex items-center justify-center gap-1 h-6 mt-3 opacity-45 transition-opacity duration-300">
+        <div id="waveBars" class="flex items-center justify-center gap-1 h-5 mt-2.5 opacity-45 transition-opacity duration-300 shrink-0">
           <span class="wave-bar w-1 h-1.5 rounded-full bg-teal-300 transition-all duration-75"></span>
           <span class="wave-bar w-1 h-2.5 rounded-full bg-teal-300 transition-all duration-75"></span>
           <span class="wave-bar w-1 h-3 rounded-full bg-teal-300 transition-all duration-75"></span>
@@ -217,11 +247,11 @@
         </div>
 
         <!-- Live Bubble Speech Card -->
-        <div class="w-full max-w-md mt-4 px-2">
-          <div id="liveCaptionCard" class="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur-xl px-4 py-3.5 text-center shadow-lg min-h-[72px] flex flex-col items-center justify-center">
+        <div class="w-full max-w-md mt-3 px-2 shrink-0">
+          <div id="liveCaptionCard" class="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur-xl px-4 py-3 text-center shadow-lg min-h-[68px] flex flex-col items-center justify-center">
             <p id="userHeardPreview" class="hidden text-[11px] text-teal-300/90 mb-1 line-clamp-1 font-medium"></p>
             <p id="liveCaptionText" class="text-sm sm:text-[15px] text-slate-100 leading-relaxed line-clamp-4">
-              Merhaba! Ben Bubble. Mikrofona dokun ve benimle konuş.
+              Merhaba! Ben Bubble. Hava durumu, son maçlar, saat, takvim veya merak ettiğin her şeyi sorabilirsin!
             </p>
           </div>
         </div>
@@ -231,7 +261,7 @@
     <!-- Optional Text Input Bar -->
     <div id="textInputBar" class="hidden px-4 pb-2 z-20 shrink-0 max-w-md w-full mx-auto">
       <form id="textChatForm" class="flex items-center gap-2 bg-slate-900/90 border border-white/15 rounded-2xl p-1.5 backdrop-blur-xl shadow-xl">
-        <input id="textChatInput" type="text" placeholder="Bubble'a bir şey yaz..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 outline-none" />
+        <input id="textChatInput" type="text" placeholder="Bubble'a sor: hava durumu, maçlar, saat, araştırma..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 outline-none" />
         <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white text-xs font-semibold transition">Gönder</button>
       </form>
     </div>
@@ -318,7 +348,7 @@
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">Groq API Key (Otomatik hatırlanır)</label>
                 <div class="relative flex items-center">
-                  <input id="inpGroqKey" type="password" placeholder="gsk_..." autocomplete="off" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-indigo-400" />
+                  <input id="inpGroqKey" type="password" placeholder="gsk_..." autocomplete="off" class="w-full pl-3 pr-12 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-indigo-400" />
                   <button type="button" id="btnToggleGroqVis" class="absolute right-2.5 text-[11px] text-slate-400 hover:text-white px-1">Göster</button>
                 </div>
               </div>
@@ -352,7 +382,7 @@
               <div>
                 <label class="block text-[11px] text-slate-400 mb-1">ElevenLabs API Key (Otomatik hatırlanır)</label>
                 <div class="relative flex items-center">
-                  <input id="inpElevenKey" type="password" placeholder="sk_..." autocomplete="off" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-emerald-400" />
+                  <input id="inpElevenKey" type="password" placeholder="sk_..." autocomplete="off" class="w-full pl-3 pr-12 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-emerald-400" />
                   <button type="button" id="btnToggleElevenVis" class="absolute right-2.5 text-[11px] text-slate-400 hover:text-white px-1">Göster</button>
                 </div>
               </div>
@@ -558,15 +588,15 @@
       { id: 'sad', label: 'Üzgün', desc: 'üzgün, empatik, kırgın' },
       { id: 'mad', label: 'Kızgın', desc: 'sinirli, sert, öfkeli' },
       { id: 'surprised', label: 'Şaşkın', desc: 'şaşırmış, heyecanlı, hayret' },
-      { id: 'wink', label: 'Göz Kırp', desc: 'flörtöz, esprili, imalı' },
+      { id: 'wink', label: 'Göz Kırp', desc: 'flörtöz, esprili, imalı, şakacı' },
       { id: 'sleepy', label: 'Uykulu', desc: 'yorgun, uykulu, sakin' },
-      { id: 'smug', label: 'Kendinden Emin', desc: 'ukala, havalı, kibirli' },
+      { id: 'smug', label: 'Kendinden Emin', desc: 'ukala, havalı, kibirli, bilmiş' },
       { id: 'unsure', label: 'Kararsız', desc: 'emin değil, şüpheli, tereddütlü' },
       { id: 'scared', label: 'Korkmuş', desc: 'ürkek, endişeli, panik' },
       { id: 'love', label: 'Sevgi Dolu', desc: 'aşık, hayran, çok tatlı' },
       { id: 'shy', label: 'Utangaç', desc: 'mahcup, çekingen, kızarmış' },
       { id: 'sick', label: 'Hasta', desc: 'midesi bulanmış, iğrenmiş, halsiz' },
-      { id: 'thinking', label: 'Düşünüyor', desc: 'düşünme, analiz etme, merak' }
+      { id: 'thinking', label: 'Düşünüyor', desc: 'düşünme, analiz etme, araştırma, merak' }
     ];
 
     const EXPRESSION_GLOW = {
@@ -736,7 +766,7 @@
     }
 
     // =========================================================================
-    // 2. CURATED ELEVENLABS VOICES + GROQ MODELS
+    // 2. CURATED ELEVENLABS VOICES + GROQ MODELS + PERSONAS
     // =========================================================================
     const DEFAULT_GROQ_MODELS = [
       { id: 'llama-3.3-70b-versatile', name: 'llama-3.3-70b-versatile' },
@@ -769,11 +799,18 @@
     ];
 
     const PERSONA_PRESETS = {
-      cheerful: 'Sen Bubble adında çok tatlı, neşeli ve samimi bir sesli asistansın. Kısa, doğal ve konuşma diline uygun cevaplar ver.',
-      smart: 'Sen Bubble adında zeki, pratik ve çözüm odaklı bir sesli asistansın. Net, öz ve doğrudan yardımcı ol.',
-      witty: 'Sen Bubble adında esprili, hafif alaycı ama çok sevimli bir kanka gibisin. Kısa ve eğlenceli yanıtlar ver.',
+      cheerful: 'Sen Bubble adında çok tatlı, neşeli, esprili ve samimi bir sesli asistansın. Kısa, doğal, şakacı ve konuşma diline uygun cevaplar ver.',
+      smart: 'Sen Bubble adında zeki, pratik ve çözüm odaklı bir sesli asistansın. Net, öz, zekice espriler katan yanıtlar ver.',
+      witty: 'Sen Bubble adında çok esprili, hazırcevap, hafif takılan ama çok sevimli bir kanka gibisin. Kısa ve güldüren yanıtlar ver.',
       calm: 'Sen Bubble adında sakin, bilge ve huzur veren bir asistansın. Empatik, yumuşak ve anlaşılır konuş.'
     };
+
+    const SEARCH_FILLER_LINES = [
+      'Bir dakika, interneti hemencicik tarıyorum!',
+      'Hemen Google amcadan bakıyorum, bekle beni!',
+      'Tarayıcıları çalıştırdım, şıp diye bulup geliyorum!',
+      'Bir saniye, canlı verilere göz atıyorum!'
+    ];
 
     // =========================================================================
     // 3. PERSISTENT STATE & STORAGE (NEVER FORGETS API KEYS)
@@ -793,8 +830,9 @@
       style: 0.35,
       speed: 1.0,
       voices: [...DEFAULT_ELEVEN_VOICES],
-      voiceHealth: {}, // { [keySignature]: { [voiceId]: 'ok' | 'fail' } }
+      voiceHealth: {},
       showHiddenVoices: false,
+      lastCity: 'İstanbul',
       avatarName: 'hasanbkaylan',
       avatarShape: 'round',
       avatarBg: 'none',
@@ -810,6 +848,7 @@
       voiceFilter: 'all',
       previewingVoiceId: null,
       isSilentTesting: false,
+      activeWidget: null,
       messages: [],
       audioUrl: null
     };
@@ -832,7 +871,7 @@
 
     function saveState() {
       try {
-        const { status, previewingVoiceId, isSilentTesting, messages, audioUrl, ...persisted } = state;
+        const { status, previewingVoiceId, isSilentTesting, activeWidget, messages, audioUrl, ...persisted } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
       } catch (e) {}
     }
@@ -847,6 +886,9 @@
     // 4. DOM REFERENCES & AUDIO KEEP-ALIVE
     // =========================================================================
     const el = {
+      mainStage: document.getElementById('mainStage'),
+      stageVisualRow: document.getElementById('stageVisualRow'),
+      stageWidgetContainer: document.getElementById('stageWidgetContainer'),
       headerBrandName: document.getElementById('headerBrandName'),
       emotionBadge: document.getElementById('emotionBadge'),
       statusText: document.getElementById('statusText'),
@@ -1003,7 +1045,319 @@
     }
 
     // =========================================================================
-    // 5. GROQ DYNAMIC MODELS & WHISPER / ADAPTIVE VAD
+    // 5. CORNER-TUCKED SMART WIDGETS (CLOCK, CALENDAR, WEATHER, SPORTS, WEB)
+    // =========================================================================
+    let clockTickInterval = null;
+
+    function clearStageWidget() {
+      clearInterval(clockTickInterval);
+      state.activeWidget = null;
+      el.mainStage.classList.remove('stage-has-widget');
+      el.stageWidgetContainer.classList.add('hidden');
+      el.stageWidgetContainer.innerHTML = '';
+    }
+
+    function showStageWidget(type, data) {
+      clearInterval(clockTickInterval);
+      state.activeWidget = { type, data };
+      el.mainStage.classList.add('stage-has-widget');
+      el.stageWidgetContainer.classList.remove('hidden');
+
+      let inner = '';
+      if (type === 'clock') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-teal-400/30 backdrop-blur-xl p-4 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-300 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
+                <svg id="widgetAnalogSvg" viewBox="0 0 48 48" class="w-10 h-10">
+                  <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(94,234,212,0.45)" stroke-width="2" />
+                  <line id="clkHour" x1="24" y1="24" x2="24" y2="14" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round" />
+                  <line id="clkMin" x1="24" y1="24" x2="24" y2="10" stroke="#5eead4" stroke-width="2" stroke-linecap="round" />
+                  <line id="clkSec" x1="24" y1="24" x2="24" y2="8" stroke="#f43f5e" stroke-width="1.2" stroke-linecap="round" />
+                  <circle cx="24" cy="24" r="2" fill="#ffffff" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-teal-300">Canlı Saat</p>
+                <p id="clkDigital" class="text-2xl font-extrabold tracking-tight text-white tabular-nums">--:--:--</p>
+                <p id="clkDateSub" class="text-[11px] text-slate-300 truncate"></p>
+              </div>
+            </div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        const updateClock = () => {
+          const now = new Date();
+          const dig = document.getElementById('clkDigital');
+          const sub = document.getElementById('clkDateSub');
+          const hHand = document.getElementById('clkHour');
+          const mHand = document.getElementById('clkMin');
+          const sHand = document.getElementById('clkSec');
+          if (!dig) return;
+          dig.textContent = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          sub.textContent = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+          const sec = now.getSeconds() * 6;
+          const min = now.getMinutes() * 6 + sec / 60;
+          const hr = (now.getHours() % 12) * 30 + min / 12;
+          hHand.setAttribute('transform', `rotate(${hr} 24 24)`);
+          mHand.setAttribute('transform', `rotate(${min} 24 24)`);
+          sHand.setAttribute('transform', `rotate(${sec} 24 24)`);
+        };
+        updateClock();
+        clockTickInterval = setInterval(updateClock, 1000);
+        return;
+      }
+
+      if (type === 'calendar') {
+        const now = new Date();
+        const monthName = now.toLocaleDateString('tr-TR', { month: 'long' }).toUpperCase();
+        const year = now.getFullYear();
+        const dayNum = now.getDate();
+        const weekday = now.toLocaleDateString('tr-TR', { weekday: 'long' });
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-indigo-400/30 backdrop-blur-xl overflow-hidden shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/25 text-white text-[11px] flex items-center justify-center hover:bg-black/40">✕</button>
+            <div class="bg-gradient-to-r from-indigo-500 to-violet-600 px-4 py-1.5 text-center">
+              <p class="text-[11px] font-extrabold tracking-widest text-white">${monthName} ${year}</p>
+            </div>
+            <div class="px-4 py-3 flex items-center gap-3.5">
+              <div class="text-4xl font-black text-white leading-none tabular-nums">${dayNum}</div>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-indigo-200 capitalize">${weekday}</p>
+                <p class="text-[11px] text-slate-400">${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</p>
+              </div>
+            </div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'weather') {
+        const w = data;
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-gradient-to-br from-sky-500/20 to-indigo-600/20 border border-sky-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <div class="flex items-center gap-3 pr-5">
+              <div class="text-3xl leading-none">${w.icon}</div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-white truncate">${w.city}</p>
+                <p class="text-[11px] text-sky-200 truncate">${w.desc}</p>
+              </div>
+              <div class="ml-auto text-2xl font-black text-white tabular-nums">${Math.round(w.temp)}°</div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-300">
+              <span>Hissedilen: <b>${Math.round(w.feels)}°</b></span>
+              <span>Nem: <b>%${w.humidity}</b></span>
+              <span>Rüzgar: <b>${Math.round(w.wind)} km/s</b></span>
+            </div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'sports') {
+        const matches = data.matches || [];
+        const rows = matches.slice(0, 3).map(m => `
+          <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/10 last:border-0 text-[11px]">
+            <span class="flex-1 truncate text-right font-medium text-slate-100">${m.home}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 font-extrabold text-emerald-200 tabular-nums shrink-0">${m.score}</span>
+            <span class="flex-1 truncate text-left font-medium text-slate-100">${m.away}</span>
+          </div>`).join('');
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-emerald-400/30 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5 pr-6 truncate">⚽ ${data.title || 'Son Maçlar'}</p>
+            <div>${rows || '<p class="text-xs text-slate-300">Maç verisi bulunamadı.</p>'}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'web') {
+        const items = (data.items || []).slice(0, 2);
+        const list = items.map(it => `
+          <a href="${it.url}" target="_blank" rel="noopener" class="block py-1 border-b border-white/10 last:border-0 hover:text-teal-300 transition">
+            <p class="text-[11px] font-semibold text-white truncate">${it.title}</p>
+            <p class="text-[10px] text-slate-400 truncate">${it.source}</p>
+          </a>`).join('');
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-violet-400/30 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-violet-300 mb-1 pr-6 truncate">🌐 Web Araştırması</p>
+            <div>${list}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+      }
+    }
+    window.__closeBubbleWidget = clearStageWidget;
+
+    // =========================================================================
+    // 6. FREE, NO-API-KEY DATA SOURCES (WEATHER, SPORTS, WEB RESEARCH)
+    // =========================================================================
+    function weatherCodeToTr(code) {
+      const map = {
+        0: ['☀️', 'Açık ve güneşli'],
+        1: ['🌤️', 'Az bulutlu'],
+        2: ['⛅', 'Parçalı bulutlu'],
+        3: ['☁️', 'Kapalı bulutlu'],
+        45: ['🌫️', 'Sisli'],
+        48: ['🌫️', 'Kırağılı sis'],
+        51: ['🌦️', 'Hafif çisenti'],
+        53: ['🌦️', 'Çisenti'],
+        61: ['🌧️', 'Hafif yağmurlu'],
+        63: ['🌧️', 'Yağmurlu'],
+        65: ['⛈️', 'Şiddetli yağmur'],
+        71: ['❄️', 'Hafif karlı'],
+        73: ['❄️', 'Kar yağışlı'],
+        75: ['❄️', 'Yoğun kar'],
+        80: ['🌦️', 'Sağanak yağışlı'],
+        95: ['⛈️', 'Gök gürültülü fırtına']
+      };
+      return map[code] || ['🌤️', 'Değişken'];
+    }
+
+    function extractCityFromText(text) {
+      const cleaned = text.replace(/[?!.,]/g, ' ');
+      const m = cleaned.match(/\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})?)\b(?:\s*(?:da|de|ta|te|daki|deki|için|'da|'de|'ta|'te))?/i);
+      const stop = new Set(['hava', 'durumu', 'bugün', 'yarın', 'nasıl', 'kaç', 'derece', 'bubble', 'merhaba', 'acaba', 'şimdi', 'orada']);
+      const words = cleaned.split(/\s+/).filter(w => w.length > 2 && !stop.has(w.toLowerCase()));
+      for (const w of words) {
+        const base = w.replace(/'?(da|de|ta|te|daki|deki|ya|ye|a|e)$/i, '');
+        if (base.length >= 3 && !stop.has(base.toLowerCase())) return base;
+      }
+      if (m && !stop.has(m[1].toLowerCase())) return m[1];
+      return state.lastCity || 'İstanbul';
+    }
+
+    async function fetchFreeWeather(userText) {
+      const city = extractCityFromText(userText);
+      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=tr&format=json`);
+      const geo = await geoRes.json();
+      const loc = geo.results?.[0];
+      if (!loc) throw new Error('Şehir bulunamadı');
+
+      state.lastCity = loc.name;
+      saveState();
+
+      const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+      const wData = await wRes.json();
+      const cur = wData.current || {};
+      const [icon, desc] = weatherCodeToTr(cur.weather_code);
+      return {
+        city: `${loc.name}${loc.country_code ? ', ' + loc.country_code : ''}`,
+        temp: cur.temperature_2m ?? 0,
+        feels: cur.apparent_temperature ?? cur.temperature_2m ?? 0,
+        humidity: cur.relative_humidity_2m ?? 50,
+        wind: cur.wind_speed_10m ?? 0,
+        min: wData.daily?.temperature_2m_min?.[0],
+        max: wData.daily?.temperature_2m_max?.[0],
+        icon,
+        desc
+      };
+    }
+
+    async function fetchFreeSports(userText) {
+      const q = userText.toLowerCase();
+      let leaguePath = 'soccer/tur.1';
+      let title = 'Süper Lig Son Maçlar';
+      if (/premier|ingiltere|arsenal|liverpool|city|united|chelsea/.test(q)) {
+        leaguePath = 'soccer/eng.1'; title = 'Premier League';
+      } else if (/la liga|ispanya|real madrid|barcelona|atletico/.test(q)) {
+        leaguePath = 'soccer/esp.1'; title = 'La Liga';
+      } else if (/şampiyonlar|champions/.test(q)) {
+        leaguePath = 'soccer/uefa.champions'; title = 'Şampiyonlar Ligi';
+      } else if (/nba|basket|lakers|celtics|warriors/.test(q)) {
+        leaguePath = 'basketball/nba'; title = 'NBA';
+      }
+
+      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard`);
+      const data = await res.json();
+      const events = Array.isArray(data.events) ? data.events : [];
+      const matches = events.map(ev => {
+        const comp = ev.competitions?.[0];
+        const home = comp?.competitors?.find(c => c.homeAway === 'home') || comp?.competitors?.[0];
+        const away = comp?.competitors?.find(c => c.homeAway === 'away') || comp?.competitors?.[1];
+        const status = ev.status?.type?.shortDetail || '';
+        const hName = home?.team?.shortDisplayName || home?.team?.name || 'Ev';
+        const aName = away?.team?.shortDisplayName || away?.team?.name || 'Dep';
+        const hScore = home?.score ?? '-';
+        const aScore = away?.score ?? '-';
+        return {
+          home: hName,
+          away: aName,
+          score: `${hScore} - ${aScore}`,
+          status,
+          fullText: `${hName} ${hScore} - ${aScore} ${aName} (${status})`
+        };
+      });
+
+      // Filter if specific team mentioned
+      const teamKeywords = ['galatasaray', 'fenerbahçe', 'beşiktaş', 'trabzon', 'başakşehir', 'real madrid', 'barcelona', 'arsenal', 'liverpool', 'chelsea', 'lakers'];
+      const hitTeam = teamKeywords.find(t => q.includes(t));
+      if (hitTeam) {
+        const filtered = matches.filter(m => m.home.toLowerCase().includes(hitTeam) || m.away.toLowerCase().includes(hitTeam));
+        if (filtered.length > 0) return { title: `${title} • ${hitTeam.toUpperCase()}`, matches: filtered };
+      }
+      return { title, matches: matches.slice(0, 5) };
+    }
+
+    async function fetchFreeWebResearch(query) {
+      const cleanQ = query.replace(/^(araştır|google'?da ara|internetten bak|nedir|kimdir|ne zaman)\s+/i, '').trim() || query;
+      const items = [];
+      const contextLines = [];
+
+      const wikiTrPromise = fetch(`https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=2&format=json&origin=*`)
+        .then(r => r.json())
+        .then(d => {
+          const hits = d?.query?.search || [];
+          hits.forEach(h => {
+            const snippet = (h.snippet || '').replace(/<[^>]+>/g, '');
+            items.push({ title: h.title, url: `https://tr.wikipedia.org/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`, source: 'Wikipedia TR' });
+            contextLines.push(`[Wikipedia TR - ${h.title}]: ${snippet}`);
+          });
+        }).catch(() => {});
+
+      const wikiEnPromise = fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=1&format=json&origin=*`)
+        .then(r => r.json())
+        .then(d => {
+          const hits = d?.query?.search || [];
+          hits.forEach(h => {
+            const snippet = (h.snippet || '').replace(/<[^>]+>/g, '');
+            items.push({ title: h.title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`, source: 'Wikipedia EN' });
+            contextLines.push(`[Wikipedia EN - ${h.title}]: ${snippet}`);
+          });
+        }).catch(() => {});
+
+      const newsPromise = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://news.google.com/rss/search?q=${cleanQ}&hl=tr&gl=TR&ceid=TR:tr`)}`)
+        .then(r => r.json())
+        .then(d => {
+          const arts = Array.isArray(d?.items) ? d.items.slice(0, 3) : [];
+          arts.forEach(a => {
+            items.push({ title: a.title, url: a.link, source: 'Google Haberler' });
+            contextLines.push(`[Haber]: ${a.title} (${a.pubDate || ''})`);
+          });
+        }).catch(() => {});
+
+      await Promise.race([
+        Promise.allSettled([wikiTrPromise, wikiEnPromise, newsPromise]),
+        new Promise(r => setTimeout(r, 4200))
+      ]);
+
+      return { items, contextText: contextLines.join('\n') };
+    }
+
+    function detectLocalIntent(text) {
+      const q = text.toLowerCase();
+      if (/\b(saat kaç|saati söyle|saat ne|kaç oldu saat)\b/.test(q)) return 'clock';
+      if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
+      if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
+      if (/\b(maç|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu)\b/.test(q)) return 'sports';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar)\b/.test(q)) return 'web';
+      return 'chat';
+    }
+
+    // =========================================================================
+    // 7. GROQ DYNAMIC MODELS & WHISPER / ADAPTIVE VAD
     // =========================================================================
     async function refreshGroqModels(silent = false) {
       const key = (el.inpGroqKey.value || state.groqKey).trim();
@@ -1241,33 +1595,47 @@
     }
 
     // =========================================================================
-    // 6. GROQ LLM + CONCISE SPOKEN RESPONSES + 14 EXPRESSIONS
+    // 8. GROQ LLM + JOKES + LIVE RESEARCH + 14 EXPRESSIONS
     // =========================================================================
-    function buildSystemPrompt() {
+    function buildSystemPrompt(liveToolContext = '') {
       const exprList = BLOBATAR_EXPRESSIONS.map(e => `- ${e.id}: ${e.desc}`).join('\n');
       const langNote = state.language === 'tr'
         ? 'Kullanıcıyla Türkçe konuş.'
         : (state.language === 'en' ? 'Respond in English.' : 'Respond in the same language the user speaks.');
 
+      const now = new Date();
+      const nowStr = `${now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} Saat: ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+
       return `${state.persona}
 Adın: ${state.assistantName}. ${langNote}
+Şu anki yerel zaman: ${nowStr}.
 
 Senin yüzün bir Blobatar ve şu 14 duygu/ifadeye (expression) sahipsin:
 ${exprList}
 
+KARAKTER VE ŞAKA YETENEĞİN:
+Çok tatlı, hazırcevap, esprili ve canlı bir asistansın. Şaka istendiğinde veya sohbet uygunsa zekice, güldüren, kısa espriler yap ve ifadeni (wink, smug, happy, surprised, love vb.) buna göre seç.
+
+${liveToolContext ? `CANLI İNTERNET / VERİ SONUÇLARI (Bunları kullanarak net ve doğru yanıt ver):\n${liveToolContext}\n` : ''}
+
 ZORUNLU FORMAT VE KISITLAMALAR:
 Her yanıtının EN BAŞINA içeriğin duygusuna en uygun ifadeyi [MOOD:duygu_kodu] şeklinde yaz.
-Örnek: [MOOD:happy] Harika bir fikir! Hemen bakalım.
-Örnek: [MOOD:wink] Bunu zaten tahmin etmiştim!
+Örnek: [MOOD:wink] Bunu zaten tahmin etmiştim! İşte cevabın.
 Kurallar:
 1. Sadece yukarıdaki 14 koddan birini kullan (idle, happy, sad, mad, surprised, wink, sleepy, smug, unsure, scared, love, shy, sick, thinking).
-2. ÇOK KISA KONUŞ: En fazla 1-2 kısa cümle (maksimum 35 kelime) kur. Uzun açıklamalar, madde işaretleri veya markdown (*, #, \`) kesinlikle kullanma.`;
+2. KONUŞMAYA UYGUN KISA TUT: En fazla 2-3 kısa cümle (maksimum 45 kelime) kur. Markdown (*, #, \`) veya madde işareti kullanma.`;
     }
 
     function parseMoodAndText(raw) {
       const match = raw.match(/^\s*\[MOOD:([a-zA-Z]+)\]\s*/i);
       if (match) return { mood: match[1].toLowerCase(), text: raw.slice(match[0].length).trim() };
       return { mood: 'happy', text: raw.trim() };
+    }
+
+    async function speakQuickFiller(line) {
+      el.liveCaptionText.textContent = line;
+      setExpression('thinking');
+      await speakText(line, true); // non-blocking / don't trigger hands-free loop
     }
 
     async function handleUserMessage(userText) {
@@ -1284,6 +1652,55 @@ Kurallar:
       state.messages.push({ role: 'user', content: userText, ts: Date.now() });
       renderHistory();
 
+      const intent = detectLocalIntent(userText);
+      let liveToolContext = '';
+
+      if (intent === 'clock') {
+        showStageWidget('clock', {});
+        const now = new Date();
+        liveToolContext = `Kullanıcı saati sordu. Şu an saat ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}. Köşeye çekilip saati ekranda gösterdin, esprili veya tatlı bir şekilde saati söyle.`;
+      } else if (intent === 'calendar') {
+        showStageWidget('calendar', {});
+        const now = new Date();
+        liveToolContext = `Kullanıcı günü/tarihi sordu. Bugün ${now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Köşeye çekilip takvimi gösterdin, bugünü söyle.`;
+      } else if (intent === 'weather') {
+        const filler = 'Bir dakika, gökyüzüne ve hava durumuna bakıyorum!';
+        setAppStatus('thinking', 'Hava durumu alınıyor...');
+        const fillerPromise = speakQuickFiller(filler);
+        try {
+          const w = await fetchFreeWeather(userText);
+          showStageWidget('weather', w);
+          liveToolContext = `Canlı Hava Durumu (${w.city}): ${Math.round(w.temp)}°C, ${w.desc}, hissedilen ${Math.round(w.feels)}°C, nem %${w.humidity}, rüzgar ${Math.round(w.wind)} km/s.`;
+        } catch (e) {
+          liveToolContext = 'Hava durumu verisi alınamadı, kullanıcıya nazikçe tekrar şehir adı sormasını söyle.';
+        }
+        await fillerPromise;
+      } else if (intent === 'sports') {
+        const filler = SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)];
+        setAppStatus('thinking', 'Maç sonuçları taranıyor...');
+        const fillerPromise = speakQuickFiller(filler);
+        try {
+          const s = await fetchFreeSports(userText);
+          showStageWidget('sports', s);
+          liveToolContext = `${s.title}:\n${s.matches.map(m => m.fullText).join('\n') || 'Yakın zamanda tamamlanmış/canlı maç verisi bulunamadı.'}`;
+        } catch (e) {
+          liveToolContext = 'Canlı maç verisine şu an ulaşılamadı.';
+        }
+        await fillerPromise;
+      } else if (intent === 'web') {
+        const filler = SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)];
+        setAppStatus('thinking', 'İnternet taranıyor...');
+        const fillerPromise = speakQuickFiller(filler);
+        try {
+          const web = await fetchFreeWebResearch(userText);
+          if (web.items.length > 0) showStageWidget('web', web);
+          liveToolContext = web.contextText || 'Web aramasında doğrudan özet bulunamadı, genel bilginle en iyi şekilde yanıtla.';
+        } catch (e) {}
+        await fillerPromise;
+      } else {
+        clearStageWidget();
+      }
+
       setAppStatus('thinking', `${state.assistantName} düşünüyor...`);
       setExpression('thinking');
 
@@ -1297,10 +1714,10 @@ Kurallar:
           },
           body: JSON.stringify({
             model: state.groqModel,
-            temperature: 0.75,
-            max_tokens: 160,
+            temperature: 0.78,
+            max_tokens: 180,
             messages: [
-              { role: 'system', content: buildSystemPrompt() },
+              { role: 'system', content: buildSystemPrompt(liveToolContext) },
               ...recent
             ]
           })
@@ -1320,7 +1737,7 @@ Kurallar:
 
         el.liveCaptionText.textContent = text;
         setExpression(mood);
-        await speakText(text);
+        await speakText(text, false);
       } catch (err) {
         setAppStatus('idle');
         setExpression('sad');
@@ -1330,16 +1747,15 @@ Kurallar:
     }
 
     // =========================================================================
-    // 7. ELEVENLABS & BROWSER TTS (ZERO CUTOFFS)
+    // 9. ELEVENLABS & BROWSER TTS (ZERO CUTOFFS)
     // =========================================================================
-    async function speakText(text) {
+    async function speakText(text, isFiller = false) {
       stopAllAudioPlayback();
       setAppStatus('speaking', `${state.assistantName} konuşuyor...`);
       ensureAudioAwake();
 
       if (!state.elevenKey) {
-        speakWithBrowserFallback(text);
-        return;
+        return speakWithBrowserFallback(text, isFiller);
       }
 
       try {
@@ -1388,56 +1804,60 @@ Kurallar:
           speakAnimRaf = requestAnimationFrame(animateSpeaking);
         };
 
-        currentAudio.onplay = () => { speakAnimRaf = requestAnimationFrame(animateSpeaking); };
-        currentAudio.onended = () => finishSpeaking();
-        currentAudio.onerror = () => finishSpeaking();
-
-        currentAudio.currentTime = 0;
-        await currentAudio.play();
+        await new Promise(resolvePlay => {
+          currentAudio.onplay = () => { speakAnimRaf = requestAnimationFrame(animateSpeaking); };
+          currentAudio.onended = () => { finishSpeaking(isFiller); resolvePlay(); };
+          currentAudio.onerror = () => { finishSpeaking(isFiller); resolvePlay(); };
+          currentAudio.currentTime = 0;
+          currentAudio.play().catch(() => { finishSpeaking(isFiller); resolvePlay(); });
+        });
       } catch (err) {
-        showToast('ElevenLabs hatası, tarayıcı sesine geçildi.');
-        speakWithBrowserFallback(text);
+        if (!isFiller) showToast('ElevenLabs hatası, tarayıcı sesine geçildi.');
+        return speakWithBrowserFallback(text, isFiller);
       }
     }
 
-    function speakWithBrowserFallback(text) {
-      if (!('speechSynthesis' in window)) { finishSpeaking(); return; }
-      window.speechSynthesis.cancel();
-      ensureAudioAwake();
+    function speakWithBrowserFallback(text, isFiller = false) {
+      return new Promise(resolve => {
+        if (!('speechSynthesis' in window)) { finishSpeaking(isFiller); resolve(); return; }
+        window.speechSynthesis.cancel();
+        ensureAudioAwake();
 
-      setTimeout(() => {
-        if (state.status !== 'speaking') return;
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
-        window._activeUtter = utter;
+        setTimeout(() => {
+          if (state.status !== 'speaking') { resolve(); return; }
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
+          window._activeUtter = utter;
 
-        const animateFallback = () => {
-          if (state.status !== 'speaking') return;
-          const e = 0.2 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.5;
-          el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
-          updateWaveBars(e);
-          speakAnimRaf = requestAnimationFrame(animateFallback);
-        };
-        utter.onstart = () => {
-          speakAnimRaf = requestAnimationFrame(animateFallback);
-          speechKeepAliveTimer = setInterval(() => {
-            if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-              window.speechSynthesis.pause();
-              window.speechSynthesis.resume();
-            }
-          }, 8000);
-        };
-        utter.onend = () => finishSpeaking();
-        utter.onerror = () => finishSpeaking();
-        window.speechSynthesis.speak(utter);
-      }, 180);
+          const animateFallback = () => {
+            if (state.status !== 'speaking') return;
+            const e = 0.2 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.5;
+            el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
+            updateWaveBars(e);
+            speakAnimRaf = requestAnimationFrame(animateFallback);
+          };
+          utter.onstart = () => {
+            speakAnimRaf = requestAnimationFrame(animateFallback);
+            speechKeepAliveTimer = setInterval(() => {
+              if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+                window.speechSynthesis.pause();
+                window.speechSynthesis.resume();
+              }
+            }, 8000);
+          };
+          utter.onend = () => { finishSpeaking(isFiller); resolve(); };
+          utter.onerror = () => { finishSpeaking(isFiller); resolve(); };
+          window.speechSynthesis.speak(utter);
+        }, 180);
+      });
     }
 
-    function finishSpeaking() {
+    function finishSpeaking(isFiller = false) {
       cancelAnimationFrame(speakAnimRaf);
       clearInterval(speechKeepAliveTimer);
       window._activeUtter = null;
       updateWaveBars(0.1);
+      if (isFiller) return;
       setAppStatus('idle');
       if (state.handsFree) {
         setTimeout(() => {
@@ -1447,7 +1867,7 @@ Kurallar:
     }
 
     // =========================================================================
-    // 8. ELEVENLABS BLOBATAR VOICE GALLERY + "BUBBLE" SILENT HEALTH TEST
+    // 10. ELEVENLABS BLOBATAR VOICE GALLERY + "BUBBLE" SILENT HEALTH TEST
     // =========================================================================
     function getHealthMap() {
       const sig = getElevenKeySig();
@@ -1523,13 +1943,9 @@ Kurallar:
             headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
             body: JSON.stringify({ text: 'Bubble', model_id: modelId })
           });
-          if (res.ok) {
-            health[voice.voice_id] = 'ok';
-          } else if (res.status === 429) {
-            rateLimited = true;
-          } else {
-            health[voice.voice_id] = 'fail';
-          }
+          if (res.ok) health[voice.voice_id] = 'ok';
+          else if (res.status === 429) rateLimited = true;
+          else health[voice.voice_id] = 'fail';
         } catch (e) {
           health[voice.voice_id] = 'fail';
         } finally {
@@ -1552,7 +1968,6 @@ Kurallar:
       el.voiceTestProgressBar.classList.add('hidden');
       saveState();
 
-      // If currently selected voice failed, auto-pick first working voice
       if (health[state.elevenVoice] === 'fail') {
         const firstOk = state.voices.find(v => health[v.voice_id] !== 'fail');
         if (firstOk) {
@@ -1705,7 +2120,7 @@ Kurallar:
     }
 
     // =========================================================================
-    // 9. UI RENDERERS & EVENTS
+    // 11. UI RENDERERS & EVENTS
     // =========================================================================
     function renderHistory() {
       const count = state.messages.length;
@@ -1844,6 +2259,7 @@ Kurallar:
       el.historyBackdrop.addEventListener('click', () => closeSheet(el.historyDrawer, el.historyBackdrop, el.historyPanel));
       el.btnClearChat.addEventListener('click', () => {
         state.messages = [];
+        clearStageWidget();
         renderHistory();
         el.userHeardPreview.classList.add('hidden');
         el.liveCaptionText.textContent = 'Sohbet temizlendi. Yeni bir şey sor!';
@@ -1856,7 +2272,6 @@ Kurallar:
       el.btnCloseSettings.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
       el.settingsBackdrop.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
 
-      // Auto-save API keys immediately on input so they are never forgotten
       el.inpGroqKey.addEventListener('input', () => {
         state.groqKey = el.inpGroqKey.value.trim();
         saveState();
@@ -1904,7 +2319,6 @@ Kurallar:
         });
       });
 
-      // Voice Gallery Modal
       el.btnOpenVoiceGallery.addEventListener('click', () => {
         renderVoiceCircles();
         openSheet(el.voiceGalleryModal, el.voiceGalleryBackdrop, el.voiceGalleryPanel);
