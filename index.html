@@ -52,11 +52,7 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     /* Official Blobatar sizing & mobile touch-screen motion.css keep-running override */
-    #blobatarMount svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
+    #blobatarMount svg,
     #avatarPreviewMini svg,
     .voice-blobatar-wrap svg,
     #selectedVoiceOrb svg {
@@ -77,7 +73,6 @@
       }
     }
 
-    /* Outer status rings ONLY (official motion.css handles all avatar animations!) */
     @keyframes micPulseRing {
       0% { transform: scale(0.90); opacity: 0.8; }
       100% { transform: scale(1.48); opacity: 0; }
@@ -99,17 +94,17 @@
       transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Corner-tucked mode when Clock / Calendar / Weather / Sports widget is visible */
+    /* Corner-tucked mode when Clock / Calendar / Weather / Sports / Web widget is visible */
     .stage-has-widget #stageVisualRow {
       flex-direction: row;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 10px;
       width: 100%;
     }
     .stage-has-widget #blobatarMount {
-      width: 92px !important;
-      height: 92px !important;
+      width: 84px !important;
+      height: 84px !important;
       transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #blobatarMount {
@@ -183,20 +178,21 @@
   <div id="app" class="app-shell">
     <!-- Top Header -->
     <header class="flex items-center justify-between px-4 pt-3 pb-2 z-20 shrink-0">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shadow-inner">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shadow-inner shrink-0">
           <span class="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse"></span>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 id="headerBrandName" class="text-base font-bold tracking-tight text-white">Bubble</h1>
             <span id="emotionBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-teal-200 border border-white/10">idle</span>
+            <span id="geoHeaderChip" class="hidden text-[10px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-200 border border-sky-400/25 truncate max-w-[115px]"></span>
           </div>
-          <p id="statusText" class="text-[11px] text-slate-400 leading-tight">Dinlemeye hazır</p>
+          <p id="statusText" class="text-[11px] text-slate-400 leading-tight truncate">Dinlemeye hazır</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <button id="btnToggleHistory" type="button" aria-label="Sohbet Geçmişi" class="relative w-10 h-10 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 flex items-center justify-center transition">
           <svg class="w-5 h-5 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
@@ -214,10 +210,16 @@
 
     <!-- Main Stage -->
     <main id="mainStage" class="flex-1 flex flex-col items-center justify-between px-4 py-2 min-h-0 relative z-10">
-      <button id="apiAlertBanner" type="button" class="hidden max-w-sm w-full px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition shrink-0">
-        <span class="truncate font-medium">Groq API anahtarı girilmedi — Ayarlar'dan ekle</span>
-        <span class="shrink-0 font-semibold underline">Aç</span>
-      </button>
+      <div class="w-full max-w-sm flex flex-col gap-1.5 shrink-0">
+        <button id="apiAlertBanner" type="button" class="hidden w-full px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition">
+          <span class="truncate font-medium">Groq API anahtarı girilmedi — Ayarlar'dan ekle</span>
+          <span class="shrink-0 font-semibold underline">Aç</span>
+        </button>
+        <button id="geoAlertBanner" type="button" class="hidden w-full px-3.5 py-1.5 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-200 text-[11px] flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition">
+          <span class="truncate font-medium">Hava durumu için konum izni ver (il/ilçe otomatik)</span>
+          <span class="shrink-0 font-semibold underline">İzin Ver</span>
+        </button>
+      </div>
 
       <!-- Blobatar Centerpiece + Corner-Tucked Smart Widget Area -->
       <div class="flex-1 flex flex-col items-center justify-center w-full max-w-md min-h-0">
@@ -227,11 +229,11 @@
             <div class="listen-ring listen-ring-2"></div>
             <div class="think-ring"></div>
             <div id="speakAura" class="speak-aura"></div>
-            <div id="blobatarMount" class="w-[210px] h-[210px] sm:w-[240px] sm:h-[240px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"></div>
+            <div id="blobatarMount" class="w-[205px] h-[205px] sm:w-[235px] sm:h-[235px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"></div>
           </div>
 
-          <!-- Dynamic Smart Widget (Clock, Calendar, Weather, Sports, Web Sources) -->
-          <div id="stageWidgetContainer" class="hidden flex-1 min-w-0 max-w-[290px] w-full"></div>
+          <!-- Dynamic Smart Widget (Clock, Calendar, Weather, Sports Scoreboard, Web Sources) -->
+          <div id="stageWidgetContainer" class="hidden flex-1 min-w-0 max-w-[300px] w-full"></div>
         </div>
 
         <!-- Audio / Mic Level Visualizer -->
@@ -251,7 +253,7 @@
           <div id="liveCaptionCard" class="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur-xl px-4 py-3 text-center shadow-lg min-h-[68px] flex flex-col items-center justify-center">
             <p id="userHeardPreview" class="hidden text-[11px] text-teal-300/90 mb-1 line-clamp-1 font-medium"></p>
             <p id="liveCaptionText" class="text-sm sm:text-[15px] text-slate-100 leading-relaxed line-clamp-4">
-              Merhaba! Ben Bubble. Hava durumu, son maçlar, saat, takvim veya merak ettiğin her şeyi sorabilirsin!
+              Merhaba! Ben Bubble. Hava durumu, son maçlar, saat, takvim veya güncel haberleri sorabilirsin!
             </p>
           </div>
         </div>
@@ -261,7 +263,7 @@
     <!-- Optional Text Input Bar -->
     <div id="textInputBar" class="hidden px-4 pb-2 z-20 shrink-0 max-w-md w-full mx-auto">
       <form id="textChatForm" class="flex items-center gap-2 bg-slate-900/90 border border-white/15 rounded-2xl p-1.5 backdrop-blur-xl shadow-xl">
-        <input id="textChatInput" type="text" placeholder="Bubble'a sor: hava durumu, maçlar, saat, araştırma..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 outline-none" />
+        <input id="textChatInput" type="text" placeholder="Bubble'a sor: hava durumu, Galatasaray maçı, saat..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 outline-none" />
         <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white text-xs font-semibold transition">Gönder</button>
       </form>
     </div>
@@ -328,10 +330,11 @@
           <button id="btnCloseSettings" type="button" class="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-slate-300">✕</button>
         </div>
 
-        <div class="flex gap-1.5 px-4 pt-3 pb-2 border-b border-white/5 shrink-0">
-          <button type="button" data-tab="api" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition">API &amp; Ses</button>
-          <button type="button" data-tab="avatar" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Avatar</button>
-          <button type="button" data-tab="persona" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Kişilik</button>
+        <div class="flex gap-1.5 px-4 pt-3 pb-2 border-b border-white/5 shrink-0 overflow-x-auto no-scrollbar">
+          <button type="button" data-tab="api" class="settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition">API &amp; Ses</button>
+          <button type="button" data-tab="stt" class="settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Ses Tanıma</button>
+          <button type="button" data-tab="avatar" class="settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Avatar</button>
+          <button type="button" data-tab="persona" class="settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Kişilik</button>
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
@@ -340,7 +343,7 @@
             <section class="space-y-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Groq API (Beyin &amp; Dinleme)</h3>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Groq API (Beyin)</h3>
                   <span id="groqSavedBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">✓ Kayıtlı</span>
                 </div>
                 <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="text-[11px] text-indigo-400 underline">Anahtar Al</a>
@@ -352,22 +355,12 @@
                   <button type="button" id="btnToggleGroqVis" class="absolute right-2.5 text-[11px] text-slate-400 hover:text-white px-1">Göster</button>
                 </div>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-[11px] text-slate-400">Sohbet Modeli (<span id="groqModelCount">4</span>)</label>
-                    <button id="btnRefreshGroqModels" type="button" class="text-[11px] font-semibold text-indigo-300 hover:underline">API'den Çek</button>
-                  </div>
-                  <select id="selGroqModel" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none"></select>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] text-slate-400">Sohbet Modeli (<span id="groqModelCount">4</span>)</label>
+                  <button id="btnRefreshGroqModels" type="button" class="text-[11px] font-semibold text-indigo-300 hover:underline">API'den Çek</button>
                 </div>
-                <div>
-                  <label class="block text-[11px] text-slate-400 mb-1">Mikrofon Algılama (STT)</label>
-                  <select id="selSttEngine" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
-                    <option value="whisper-large-v3-turbo">Groq Whisper v3 Turbo (Hızlı)</option>
-                    <option value="whisper-large-v3">Groq Whisper v3 (En Doğru)</option>
-                    <option value="webspeech">Tarayıcı Web Speech (Ücretsiz)</option>
-                  </select>
-                </div>
+                <select id="selGroqModel" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none"></select>
               </div>
             </section>
 
@@ -441,7 +434,77 @@
             </section>
           </div>
 
-          <!-- TAB 2: AVATAR -->
+          <!-- TAB 2: DEDICATED SPEECH RECOGNITION (STT) MENU -->
+          <div id="tab-stt" class="tab-pane hidden space-y-4">
+            <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300">Ses Tanıma Hizmeti Seç</h3>
+                <span id="sttSupportBadge" class="text-[10px] font-medium text-slate-400"></span>
+              </div>
+              <p class="text-[11px] text-slate-400">Bir motor seç; hata olursa otomatik yedek motor devreye girer.</p>
+
+              <div id="sttEngineCards" class="space-y-2">
+                <button type="button" data-stt="hybrid" class="stt-card w-full p-3 rounded-2xl border text-left transition flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-white">Hibrit Akıllı (Önerilen)</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Groq Whisper v3 + Tarayıcı Web Speech canlı önizleme &amp; otomatik yedek</p>
+                  </div>
+                  <span class="stt-check text-xs font-bold text-sky-400"></span>
+                </button>
+
+                <button type="button" data-stt="whisper-large-v3" class="stt-card w-full p-3 rounded-2xl border text-left transition flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-white">Groq Whisper Large v3 (En Doğru Türkçe)</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Gürültülü ortamlarda ve aksanlarda en yüksek doğruluk (Groq API)</p>
+                  </div>
+                  <span class="stt-check text-xs font-bold text-sky-400"></span>
+                </button>
+
+                <button type="button" data-stt="whisper-large-v3-turbo" class="stt-card w-full p-3 rounded-2xl border text-left transition flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-white">Groq Whisper v3 Turbo (Ultra Hızlı)</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Milisaniyeler içinde hızlı konuşma çözümleme (Groq API)</p>
+                  </div>
+                  <span class="stt-check text-xs font-bold text-sky-400"></span>
+                </button>
+
+                <button type="button" data-stt="webspeech" class="stt-card w-full p-3 rounded-2xl border text-left transition flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-bold text-white">Tarayıcı Web Speech API (API'siz Ücretsiz)</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Anlık kelime akışı, Groq anahtarı olmadan da çalışır</p>
+                  </div>
+                  <span class="stt-check text-xs font-bold text-sky-400"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-xs font-semibold text-white">Sessizlikte Otomatik Durdur (VAD)</p>
+                  <p class="text-[11px] text-slate-400">Konuşma bittikten sonra otomatik gönderir</p>
+                </div>
+                <input id="chkAutoVad" type="checkbox" checked class="w-5 h-5 accent-sky-500" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                  <span>Sessizlik Bekleme Süresi</span><span id="valVadSilence">2.5 sn</span>
+                </div>
+                <input id="rngVadSilence" type="range" min="1.2" max="4.0" step="0.1" value="2.5" class="w-full" />
+              </div>
+
+              <div class="pt-1 border-t border-white/10 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-white">Konum (Hava Durumu)</p>
+                  <p id="settingsGeoText" class="text-[11px] text-sky-300 truncate">Henüz algılanmadı</p>
+                </div>
+                <button id="btnRefreshGeo" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-200 text-xs font-semibold border border-sky-400/30 active:scale-95 transition">Konum Al</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: AVATAR -->
           <div id="tab-avatar" class="tab-pane hidden space-y-4">
             <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
               <div id="avatarPreviewMini" class="w-20 h-20 shrink-0 overflow-hidden rounded-2xl flex items-center justify-center"></div>
@@ -496,7 +559,7 @@
             </div>
           </div>
 
-          <!-- TAB 3: KİŞİLİK & MİKROFON -->
+          <!-- TAB 4: KİŞİLİK -->
           <div id="tab-persona" class="tab-pane hidden space-y-4">
             <div class="grid grid-cols-2 gap-3">
               <div>
@@ -526,14 +589,6 @@
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Özel Sistem Talimatı (14 Blobatar duygusu otomatik eklenir)</label>
               <textarea id="txtPersona" rows="4" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none resize-none"></textarea>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
-              <div>
-                <p class="text-xs font-semibold text-white">Sessizlikte Otomatik Durdur (VAD)</p>
-                <p class="text-[11px] text-slate-400">Konuşma bittikten 2.8 sn sonra otomatik gönderir</p>
-              </div>
-              <input id="chkAutoVad" type="checkbox" checked class="w-5 h-5 accent-indigo-500" />
             </div>
           </div>
         </div>
@@ -813,7 +868,7 @@
     ];
 
     // =========================================================================
-    // 3. PERSISTENT STATE & STORAGE (NEVER FORGETS API KEYS)
+    // 3. PERSISTENT STATE & STORAGE
     // =========================================================================
     const STORAGE_KEY = 'bubble_blobatar_state_v5';
 
@@ -821,7 +876,7 @@
       groqKey: '',
       groqModel: 'llama-3.3-70b-versatile',
       groqModels: [...DEFAULT_GROQ_MODELS],
-      sttEngine: 'whisper-large-v3-turbo',
+      sttEngine: 'hybrid',
       elevenKey: '',
       elevenModel: 'eleven_flash_v2_5',
       elevenVoice: 'KbaseEXyT9EE0CQLEfbB',
@@ -832,7 +887,7 @@
       voices: [...DEFAULT_ELEVEN_VOICES],
       voiceHealth: {},
       showHiddenVoices: false,
-      lastCity: 'İstanbul',
+      geoCoords: null, // { lat, lon, city, district, label }
       avatarName: 'hasanbkaylan',
       avatarShape: 'round',
       avatarBg: 'none',
@@ -842,6 +897,7 @@
       language: 'tr',
       persona: PERSONA_PRESETS.cheerful,
       autoVad: true,
+      vadSilenceSec: 2.5,
       handsFree: false,
       status: 'idle',
       expression: 'idle',
@@ -849,8 +905,7 @@
       previewingVoiceId: null,
       isSilentTesting: false,
       activeWidget: null,
-      messages: [],
-      audioUrl: null
+      messages: []
     };
 
     function loadState() {
@@ -866,12 +921,14 @@
         if (!Array.isArray(state.groqModels) || state.groqModels.length === 0) state.groqModels = [...DEFAULT_GROQ_MODELS];
         if (!state.voiceHealth || typeof state.voiceHealth !== 'object') state.voiceHealth = {};
         if (!state.avatarBg) state.avatarBg = 'none';
+        if (!state.sttEngine) state.sttEngine = 'hybrid';
+        if (!state.vadSilenceSec) state.vadSilenceSec = 2.5;
       } catch (e) {}
     }
 
     function saveState() {
       try {
-        const { status, previewingVoiceId, isSilentTesting, activeWidget, messages, audioUrl, ...persisted } = state;
+        const { status, previewingVoiceId, isSilentTesting, activeWidget, messages, ...persisted } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
       } catch (e) {}
     }
@@ -883,7 +940,7 @@
     }
 
     // =========================================================================
-    // 4. DOM REFERENCES & AUDIO KEEP-ALIVE
+    // 4. DOM REFERENCES & ZERO-CUTOFF WEB AUDIO ENGINE
     // =========================================================================
     const el = {
       mainStage: document.getElementById('mainStage'),
@@ -891,8 +948,10 @@
       stageWidgetContainer: document.getElementById('stageWidgetContainer'),
       headerBrandName: document.getElementById('headerBrandName'),
       emotionBadge: document.getElementById('emotionBadge'),
+      geoHeaderChip: document.getElementById('geoHeaderChip'),
       statusText: document.getElementById('statusText'),
       apiAlertBanner: document.getElementById('apiAlertBanner'),
+      geoAlertBanner: document.getElementById('geoAlertBanner'),
       avatarStage: document.getElementById('avatarStage'),
       blobatarMount: document.getElementById('blobatarMount'),
       speakAura: document.getElementById('speakAura'),
@@ -931,7 +990,6 @@
       selGroqModel: document.getElementById('selGroqModel'),
       groqModelCount: document.getElementById('groqModelCount'),
       btnRefreshGroqModels: document.getElementById('btnRefreshGroqModels'),
-      selSttEngine: document.getElementById('selSttEngine'),
       inpElevenKey: document.getElementById('inpElevenKey'),
       btnToggleElevenVis: document.getElementById('btnToggleElevenVis'),
       elevenSavedBadge: document.getElementById('elevenSavedBadge'),
@@ -959,6 +1017,12 @@
       valStyle: document.getElementById('valStyle'),
       rngSpeed: document.getElementById('rngSpeed'),
       valSpeed: document.getElementById('valSpeed'),
+      sttSupportBadge: document.getElementById('sttSupportBadge'),
+      chkAutoVad: document.getElementById('chkAutoVad'),
+      rngVadSilence: document.getElementById('rngVadSilence'),
+      valVadSilence: document.getElementById('valVadSilence'),
+      settingsGeoText: document.getElementById('settingsGeoText'),
+      btnRefreshGeo: document.getElementById('btnRefreshGeo'),
       avatarPreviewMini: document.getElementById('avatarPreviewMini'),
       blobatarUrlPreview: document.getElementById('blobatarUrlPreview'),
       btnResetAvatar: document.getElementById('btnResetAvatar'),
@@ -969,23 +1033,104 @@
       rngAvatarHue: document.getElementById('rngAvatarHue'),
       inpAssistantName: document.getElementById('inpAssistantName'),
       selLanguage: document.getElementById('selLanguage'),
-      txtPersona: document.getElementById('txtPersona'),
-      chkAutoVad: document.getElementById('chkAutoVad')
+      txtPersona: document.getElementById('txtPersona')
     };
 
     let persistentAudioCtx = null;
-    function ensureAudioAwake() {
+    let activeBufferSource = null;
+    let fallbackAudioEl = null;
+    let speakAnimRaf = null;
+    let speechKeepAliveTimer = null;
+    let ttsPlaybackToken = 0;
+
+    async function ensureAudioAwake() {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
+        if (!AC) return null;
         if (!persistentAudioCtx) persistentAudioCtx = new AC();
-        if (persistentAudioCtx.state === 'suspended') persistentAudioCtx.resume().catch(() => {});
-        const buf = persistentAudioCtx.createBuffer(1, Math.floor(persistentAudioCtx.sampleRate * 0.2), persistentAudioCtx.sampleRate);
-        const src = persistentAudioCtx.createBufferSource();
-        src.buffer = buf;
-        src.connect(persistentAudioCtx.destination);
-        src.start(0);
-      } catch (e) {}
+        if (persistentAudioCtx.state === 'suspended') {
+          await persistentAudioCtx.resume().catch(() => {});
+        }
+        return persistentAudioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function stopAllAudioPlayback() {
+      ttsPlaybackToken++;
+      if (activeBufferSource) {
+        try { activeBufferSource.onended = null; activeBufferSource.stop(); } catch (e) {}
+        activeBufferSource = null;
+      }
+      if (fallbackAudioEl) {
+        try { fallbackAudioEl.pause(); fallbackAudioEl.src = ''; } catch (e) {}
+        fallbackAudioEl = null;
+      }
+      clearInterval(speechKeepAliveTimer);
+      if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        window.speechSynthesis.cancel();
+      }
+      window._activeUtter = null;
+      cancelAnimationFrame(speakAnimRaf);
+      state.previewingVoiceId = null;
+    }
+
+    async function playAudioArrayBufferZeroCutoff(arrayBuffer, onDone) {
+      const ctx = await ensureAudioAwake();
+      const myToken = ttsPlaybackToken;
+      if (ctx) {
+        try {
+          const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+          if (myToken !== ttsPlaybackToken) { onDone(); return; }
+          const source = ctx.createBufferSource();
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.buffer = decoded;
+          source.connect(analyser);
+          analyser.connect(ctx.destination);
+          activeBufferSource = source;
+
+          const freqData = new Uint8Array(analyser.frequencyBinCount);
+          const animate = () => {
+            if (myToken !== ttsPlaybackToken || !activeBufferSource) return;
+            analyser.getByteFrequencyData(freqData);
+            let sum = 0;
+            for (let i = 0; i < 16; i++) sum += freqData[i];
+            const energy = Math.min(1, (sum / (16 * 255)) * 1.65);
+            el.speakAura.style.transform = `scale(${(1 + energy * 0.2).toFixed(3)})`;
+            updateWaveBars(Math.max(0.18, energy));
+            speakAnimRaf = requestAnimationFrame(animate);
+          };
+
+          source.onended = () => {
+            if (activeBufferSource === source) activeBufferSource = null;
+            cancelAnimationFrame(speakAnimRaf);
+            onDone();
+          };
+          // Small 40ms schedule ahead prevents sample-0 clipping on hardware output
+          source.start(ctx.currentTime + 0.04);
+          speakAnimRaf = requestAnimationFrame(animate);
+          return;
+        } catch (e) {}
+      }
+
+      // Fallback HTMLAudioElement
+      const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      fallbackAudioEl = new Audio(url);
+      fallbackAudioEl.onended = () => { URL.revokeObjectURL(url); onDone(); };
+      fallbackAudioEl.onerror = () => { URL.revokeObjectURL(url); onDone(); };
+      await new Promise(r => setTimeout(r, 140));
+      fallbackAudioEl.play().catch(() => { URL.revokeObjectURL(url); onDone(); });
+    }
+
+    // Pre-warm speechSynthesis voices
+    let cachedSynthVoices = [];
+    if ('speechSynthesis' in window) {
+      const refreshSynth = () => { cachedSynthVoices = window.speechSynthesis.getVoices() || []; };
+      refreshSynth();
+      window.speechSynthesis.onvoiceschanged = refreshSynth;
     }
 
     let toastTimer = null;
@@ -1045,7 +1190,93 @@
     }
 
     // =========================================================================
-    // 5. CORNER-TUCKED SMART WIDGETS (CLOCK, CALENDAR, WEATHER, SPORTS, WEB)
+    // 5. GEOLOCATION + REVERSE GEOCODING (AUTO CITY & DISTRICT)
+    // =========================================================================
+    function updateGeoUi() {
+      if (state.geoCoords && state.geoCoords.city) {
+        const label = state.geoCoords.district && state.geoCoords.district !== state.geoCoords.city
+          ? `${state.geoCoords.district}, ${state.geoCoords.city}`
+          : state.geoCoords.city;
+        el.geoHeaderChip.textContent = `📍 ${label}`;
+        el.geoHeaderChip.classList.remove('hidden');
+        el.geoAlertBanner.classList.add('hidden');
+        el.settingsGeoText.textContent = label;
+      } else {
+        el.geoHeaderChip.classList.add('hidden');
+        el.geoAlertBanner.classList.remove('hidden');
+        el.settingsGeoText.textContent = 'Konum izni bekleniyor';
+      }
+    }
+
+    async function reverseGeocode(lat, lon) {
+      try {
+        const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=tr`);
+        if (r.ok) {
+          const d = await r.json();
+          const city = d.principalSubdivision || d.city || '';
+          const district = d.locality || d.city || '';
+          if (city || district) return { city: city || district, district: district || city };
+        }
+      } catch (e) {}
+      try {
+        const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=tr`);
+        if (r2.ok) {
+          const d2 = await r2.json();
+          const addr = d2.address || {};
+          const city = addr.province || addr.state || addr.city || '';
+          const district = addr.town || addr.county || addr.suburb || addr.city_district || '';
+          if (city || district) return { city: city || district, district: district || city };
+        }
+      } catch (e) {}
+      return { city: 'Konumum', district: '' };
+    }
+
+    async function detectUserLocation(explicit = false) {
+      if ('geolocation' in navigator) {
+        try {
+          const pos = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: false,
+              timeout: 7000,
+              maximumAge: 300000
+            });
+          });
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const place = await reverseGeocode(lat, lon);
+          state.geoCoords = { lat, lon, city: place.city, district: place.district };
+          saveState();
+          updateGeoUi();
+          if (explicit) showToast(`Konum algılandı: ${place.district ? place.district + ', ' : ''}${place.city}`);
+          return state.geoCoords;
+        } catch (err) {
+          // Fallback to free IP-based geolocation if GPS denied
+          try {
+            const ipRes = await fetch('https://get.geojs.io/v1/ip/geo.json');
+            if (ipRes.ok) {
+              const ipData = await ipRes.json();
+              if (ipData.latitude && ipData.longitude) {
+                state.geoCoords = {
+                  lat: Number(ipData.latitude),
+                  lon: Number(ipData.longitude),
+                  city: ipData.city || ipData.region || 'İstanbul',
+                  district: ''
+                };
+                saveState();
+                updateGeoUi();
+                if (explicit) showToast(`Yaklaşık konum algılandı: ${state.geoCoords.city}`);
+                return state.geoCoords;
+              }
+            }
+          } catch (e2) {}
+          if (explicit) showToast('Konum alınamadı, tarayıcı konum iznini kontrol et.');
+        }
+      }
+      return state.geoCoords;
+    }
+
+    // =========================================================================
+    // 6. CORNER-TUCKED SMART WIDGETS (CLOCK, CALENDAR, WEATHER, SCOREBOARD, WEB)
     // =========================================================================
     let clockTickInterval = null;
 
@@ -1070,7 +1301,7 @@
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-300 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
             <div class="flex items-center gap-3">
               <div class="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
-                <svg id="widgetAnalogSvg" viewBox="0 0 48 48" class="w-10 h-10">
+                <svg viewBox="0 0 48 48" class="w-10 h-10">
                   <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(94,234,212,0.45)" stroke-width="2" />
                   <line id="clkHour" x1="24" y1="24" x2="24" y2="14" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round" />
                   <line id="clkMin" x1="24" y1="24" x2="24" y2="10" stroke="#5eead4" stroke-width="2" stroke-linecap="round" />
@@ -1137,7 +1368,7 @@
         inner = `
           <div class="widget-animate-in relative rounded-3xl bg-gradient-to-br from-sky-500/20 to-indigo-600/20 border border-sky-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
-            <div class="flex items-center gap-3 pr-5">
+            <div class="flex items-center gap-2.5 pr-5">
               <div class="text-3xl leading-none">${w.icon}</div>
               <div class="min-w-0">
                 <p class="text-xs font-bold text-white truncate">${w.city}</p>
@@ -1145,7 +1376,7 @@
               </div>
               <div class="ml-auto text-2xl font-black text-white tabular-nums">${Math.round(w.temp)}°</div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-300">
+            <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-300">
               <span>Hissedilen: <b>${Math.round(w.feels)}°</b></span>
               <span>Nem: <b>%${w.humidity}</b></span>
               <span>Rüzgar: <b>${Math.round(w.wind)} km/s</b></span>
@@ -1157,33 +1388,46 @@
 
       if (type === 'sports') {
         const matches = data.matches || [];
-        const rows = matches.slice(0, 3).map(m => `
-          <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/10 last:border-0 text-[11px]">
-            <span class="flex-1 truncate text-right font-medium text-slate-100">${m.home}</span>
-            <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/30 font-extrabold text-emerald-200 tabular-nums shrink-0">${m.score}</span>
-            <span class="flex-1 truncate text-left font-medium text-slate-100">${m.away}</span>
-          </div>`).join('');
+        const rows = matches.slice(0, 3).map(m => {
+          const logoH = m.homeLogo ? `<img src="${m.homeLogo}" alt="" class="w-5 h-5 object-contain shrink-0 rounded-full bg-white/10 p-0.5" onerror="this.style.display='none'" />` : '';
+          const logoA = m.awayLogo ? `<img src="${m.awayLogo}" alt="" class="w-5 h-5 object-contain shrink-0 rounded-full bg-white/10 p-0.5" onerror="this.style.display='none'" />` : '';
+          return `
+            <div class="py-1.5 border-b border-white/10 last:border-0">
+              <div class="flex items-center justify-between gap-1.5 text-[11px]">
+                <div class="flex-1 flex items-center justify-end gap-1.5 min-w-0">
+                  <span class="truncate font-semibold text-slate-100 text-right">${m.home}</span>
+                  ${logoH}
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/35 font-extrabold text-emerald-200 tabular-nums shrink-0">${m.score}</span>
+                <div class="flex-1 flex items-center justify-start gap-1.5 min-w-0">
+                  ${logoA}
+                  <span class="truncate font-semibold text-slate-100 text-left">${m.away}</span>
+                </div>
+              </div>
+              <p class="text-[9px] text-center text-slate-400 mt-0.5">${m.dateTime || m.status || ''}</p>
+            </div>`;
+        }).join('');
         inner = `
           <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-emerald-400/30 backdrop-blur-xl p-3.5 shadow-2xl">
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5 pr-6 truncate">⚽ ${data.title || 'Son Maçlar'}</p>
-            <div>${rows || '<p class="text-xs text-slate-300">Maç verisi bulunamadı.</p>'}</div>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1 pr-6 truncate">⚽ ${data.title || 'Skorboard'}</p>
+            <div>${rows || '<p class="text-xs text-slate-300 py-1">Yakın maç verisi bulunamadı.</p>'}</div>
           </div>`;
         el.stageWidgetContainer.innerHTML = inner;
         return;
       }
 
       if (type === 'web') {
-        const items = (data.items || []).slice(0, 2);
+        const items = (data.items || []).slice(0, 3);
         const list = items.map(it => `
           <a href="${it.url}" target="_blank" rel="noopener" class="block py-1 border-b border-white/10 last:border-0 hover:text-teal-300 transition">
             <p class="text-[11px] font-semibold text-white truncate">${it.title}</p>
-            <p class="text-[10px] text-slate-400 truncate">${it.source}</p>
+            <p class="text-[9px] text-slate-400 truncate">${it.source}</p>
           </a>`).join('');
         inner = `
           <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-violet-400/30 backdrop-blur-xl p-3.5 shadow-2xl">
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-violet-300 mb-1 pr-6 truncate">🌐 Web Araştırması</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-violet-300 mb-1 pr-6 truncate">🌐 Güncel Web Kaynakları</p>
             <div>${list}</div>
           </div>`;
         el.stageWidgetContainer.innerHTML = inner;
@@ -1192,7 +1436,7 @@
     window.__closeBubbleWidget = clearStageWidget;
 
     // =========================================================================
-    // 6. FREE, NO-API-KEY DATA SOURCES (WEATHER, SPORTS, WEB RESEARCH)
+    // 7. FREE, NO-API-KEY LIVE SOURCES (WEATHER, MULTI-SOURCE SPORTS, FRESH WEB)
     // =========================================================================
     function weatherCodeToTr(code) {
       const map = {
@@ -1216,58 +1460,139 @@
       return map[code] || ['🌤️', 'Değişken'];
     }
 
-    function extractCityFromText(text) {
+    function extractExplicitCity(text) {
+      const stop = new Set([
+        'hava', 'durumu', 'bugün', 'yarın', 'nasıl', 'kaç', 'derece', 'bubble', 'merhaba',
+        'acaba', 'şimdi', 'orada', 'burada', 'söyle', 'bak', 'göster', 'yağmur', 'kar', 'güneş',
+        'soğuk', 'sıcak', 'mı', 'mi', 'mu', 'mü', 'ne', 'var', 'yok', 'nedir', 'olacak'
+      ]);
       const cleaned = text.replace(/[?!.,]/g, ' ');
-      const m = cleaned.match(/\b([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,})?)\b(?:\s*(?:da|de|ta|te|daki|deki|için|'da|'de|'ta|'te))?/i);
-      const stop = new Set(['hava', 'durumu', 'bugün', 'yarın', 'nasıl', 'kaç', 'derece', 'bubble', 'merhaba', 'acaba', 'şimdi', 'orada']);
-      const words = cleaned.split(/\s+/).filter(w => w.length > 2 && !stop.has(w.toLowerCase()));
-      for (const w of words) {
-        const base = w.replace(/'?(da|de|ta|te|daki|deki|ya|ye|a|e)$/i, '');
-        if (base.length >= 3 && !stop.has(base.toLowerCase())) return base;
+      const words = cleaned.split(/\s+/);
+      for (const rawW of words) {
+        const base = rawW.replace(/'?(da|de|ta|te|daki|deki|ya|ye|nın|nin|nun|nün)$/i, '');
+        if (base.length >= 3 && !stop.has(base.toLowerCase())) {
+          return base;
+        }
       }
-      if (m && !stop.has(m[1].toLowerCase())) return m[1];
-      return state.lastCity || 'İstanbul';
+      return null;
     }
 
     async function fetchFreeWeather(userText) {
-      const city = extractCityFromText(userText);
-      const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=tr&format=json`);
-      const geo = await geoRes.json();
-      const loc = geo.results?.[0];
-      if (!loc) throw new Error('Şehir bulunamadı');
+      const explicitCity = extractExplicitCity(userText);
+      let lat, lon, displayCity;
 
-      state.lastCity = loc.name;
-      saveState();
+      if (!explicitCity) {
+        if (!state.geoCoords) await detectUserLocation(false);
+        if (state.geoCoords && state.geoCoords.lat != null) {
+          lat = state.geoCoords.lat;
+          lon = state.geoCoords.lon;
+          displayCity = state.geoCoords.district && state.geoCoords.district !== state.geoCoords.city
+            ? `${state.geoCoords.district}, ${state.geoCoords.city}`
+            : state.geoCoords.city;
+        }
+      }
 
-      const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&timezone=auto`);
+      if (lat == null) {
+        const queryCity = explicitCity || 'İstanbul';
+        const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(queryCity)}&count=1&language=tr&format=json`);
+        const geo = await geoRes.json();
+        const loc = geo.results?.[0];
+        if (!loc) throw new Error('Şehir bulunamadı');
+        lat = loc.latitude;
+        lon = loc.longitude;
+        displayCity = `${loc.name}${loc.country_code ? ', ' + loc.country_code : ''}`;
+      }
+
+      const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`);
       const wData = await wRes.json();
       const cur = wData.current || {};
       const [icon, desc] = weatherCodeToTr(cur.weather_code);
       return {
-        city: `${loc.name}${loc.country_code ? ', ' + loc.country_code : ''}`,
+        city: displayCity,
         temp: cur.temperature_2m ?? 0,
         feels: cur.apparent_temperature ?? cur.temperature_2m ?? 0,
         humidity: cur.relative_humidity_2m ?? 50,
         wind: cur.wind_speed_10m ?? 0,
-        min: wData.daily?.temperature_2m_min?.[0],
-        max: wData.daily?.temperature_2m_max?.[0],
         icon,
         desc
       };
     }
 
+    const TEAM_QUERY_MAP = {
+      galatasaray: 'Galatasaray',
+      'fenerbahçe': 'Fenerbahce',
+      fenerbahce: 'Fenerbahce',
+      'beşiktaş': 'Besiktas',
+      besiktas: 'Besiktas',
+      trabzonspor: 'Trabzonspor',
+      trabzon: 'Trabzonspor',
+      'başakşehir': 'Istanbul Basaksehir',
+      'real madrid': 'Real Madrid',
+      barcelona: 'Barcelona',
+      arsenal: 'Arsenal',
+      liverpool: 'Liverpool',
+      chelsea: 'Chelsea',
+      'manchester city': 'Manchester City',
+      'manchester united': 'Manchester United',
+      lakers: 'Los Angeles Lakers',
+      celtics: 'Boston Celtics'
+    };
+
     async function fetchFreeSports(userText) {
       const q = userText.toLowerCase();
+      const matchedKey = Object.keys(TEAM_QUERY_MAP).find(k => q.includes(k));
+
+      // 1) Team-specific lookup via TheSportsDB (returns official team logos + last/next match + exact time)
+      if (matchedKey) {
+        try {
+          const teamSearch = TEAM_QUERY_MAP[matchedKey];
+          const tRes = await fetch(`https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t=${encodeURIComponent(teamSearch)}`);
+          const tData = await tRes.json();
+          const team = tData?.teams?.[0];
+          if (team && team.idTeam) {
+            const [lastRes, nextRes] = await Promise.all([
+              fetch(`https://www.thesportsdb.com/api/v1/json/3/eventslast.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({})),
+              fetch(`https://www.thesportsdb.com/api/v1/json/3/eventsnext.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({}))
+            ]);
+            const rawEvents = [
+              ...(Array.isArray(nextRes?.events) ? nextRes.events.slice(0, 1) : []),
+              ...(Array.isArray(lastRes?.results) ? lastRes.results.slice(0, 2) : [])
+            ];
+            if (rawEvents.length > 0) {
+              const matches = rawEvents.map(ev => {
+                const hScore = ev.intHomeScore != null ? ev.intHomeScore : '';
+                const aScore = ev.intAwayScore != null ? ev.intAwayScore : '';
+                const hasScore = hScore !== '' && aScore !== '';
+                const timeShort = ev.strTime ? ev.strTime.slice(0, 5) : '';
+                const dateTime = `${ev.dateEvent || ''} ${timeShort ? '• ' + timeShort : ''}`.trim();
+                const isHome = String(ev.idHomeTeam) === String(team.idTeam);
+                return {
+                  home: ev.strHomeTeam,
+                  away: ev.strAwayTeam,
+                  homeLogo: ev.strHomeTeamBadge || (isHome ? team.strBadge : ''),
+                  awayLogo: ev.strAwayTeamBadge || (!isHome ? team.strBadge : ''),
+                  score: hasScore ? `${hScore} - ${aScore}` : 'VS',
+                  dateTime: `${dateTime}${ev.strLeague ? ' • ' + ev.strLeague : ''}`,
+                  fullText: `${ev.strHomeTeam} ${hasScore ? hScore + '-' + aScore : 'vs'} ${ev.strAwayTeam} (${dateTime})`
+                };
+              });
+              return { title: `${team.strTeam} Maçları`, matches };
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 2) League scoreboard via ESPN Public API (live + recent matches with team logos & kickoff time)
       let leaguePath = 'soccer/tur.1';
-      let title = 'Süper Lig Son Maçlar';
+      let title = 'Süper Lig Skorboard';
       if (/premier|ingiltere|arsenal|liverpool|city|united|chelsea/.test(q)) {
-        leaguePath = 'soccer/eng.1'; title = 'Premier League';
+        leaguePath = 'soccer/eng.1'; title = 'Premier League Skorboard';
       } else if (/la liga|ispanya|real madrid|barcelona|atletico/.test(q)) {
-        leaguePath = 'soccer/esp.1'; title = 'La Liga';
+        leaguePath = 'soccer/esp.1'; title = 'La Liga Skorboard';
       } else if (/şampiyonlar|champions/.test(q)) {
         leaguePath = 'soccer/uefa.champions'; title = 'Şampiyonlar Ligi';
       } else if (/nba|basket|lakers|celtics|warriors/.test(q)) {
-        leaguePath = 'basketball/nba'; title = 'NBA';
+        leaguePath = 'basketball/nba'; title = 'NBA Skorboard';
       }
 
       const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard`);
@@ -1277,6 +1602,8 @@
         const comp = ev.competitions?.[0];
         const home = comp?.competitors?.find(c => c.homeAway === 'home') || comp?.competitors?.[0];
         const away = comp?.competitors?.find(c => c.homeAway === 'away') || comp?.competitors?.[1];
+        const dt = ev.date ? new Date(ev.date) : null;
+        const dtStr = dt ? dt.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
         const status = ev.status?.type?.shortDetail || '';
         const hName = home?.team?.shortDisplayName || home?.team?.name || 'Ev';
         const aName = away?.team?.shortDisplayName || away?.team?.name || 'Dep';
@@ -1285,62 +1612,77 @@
         return {
           home: hName,
           away: aName,
+          homeLogo: home?.team?.logo || '',
+          awayLogo: away?.team?.logo || '',
           score: `${hScore} - ${aScore}`,
-          status,
-          fullText: `${hName} ${hScore} - ${aScore} ${aName} (${status})`
+          dateTime: `${status}${dtStr ? ' • ' + dtStr : ''}`,
+          fullText: `${hName} ${hScore} - ${aScore} ${aName} (${status} ${dtStr})`
         };
       });
-
-      // Filter if specific team mentioned
-      const teamKeywords = ['galatasaray', 'fenerbahçe', 'beşiktaş', 'trabzon', 'başakşehir', 'real madrid', 'barcelona', 'arsenal', 'liverpool', 'chelsea', 'lakers'];
-      const hitTeam = teamKeywords.find(t => q.includes(t));
-      if (hitTeam) {
-        const filtered = matches.filter(m => m.home.toLowerCase().includes(hitTeam) || m.away.toLowerCase().includes(hitTeam));
-        if (filtered.length > 0) return { title: `${title} • ${hitTeam.toUpperCase()}`, matches: filtered };
-      }
       return { title, matches: matches.slice(0, 5) };
     }
 
     async function fetchFreeWebResearch(query) {
-      const cleanQ = query.replace(/^(araştır|google'?da ara|internetten bak|nedir|kimdir|ne zaman)\s+/i, '').trim() || query;
+      const cleanQ = query.replace(/^(araştır|google'?da ara|internetten bak|nedir|kimdir|ne zaman|son dakika|güncel)\s+/i, '').trim() || query;
       const items = [];
       const contextLines = [];
 
+      // 1) Google News TR RSS via AllOrigins XML (fresh, real-time Turkish & world news)
+      const gNewsXmlPromise = fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://news.google.com/rss/search?q=${cleanQ}&hl=tr&gl=TR&ceid=TR:tr`)}`)
+        .then(r => r.text())
+        .then(xmlStr => {
+          const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
+          const nodes = Array.from(doc.querySelectorAll('item')).slice(0, 4);
+          nodes.forEach(n => {
+            const title = n.querySelector('title')?.textContent?.trim();
+            const link = n.querySelector('link')?.textContent?.trim();
+            const pub = n.querySelector('pubDate')?.textContent?.trim() || '';
+            if (title && link) {
+              items.push({ title, url: link, source: `Google Haberler • ${pub.slice(0, 16)}` });
+              contextLines.push(`[Google Haberler - ${pub}]: ${title}`);
+            }
+          });
+        }).catch(() => {});
+
+      // 2) Wikipedia TR (origin=* CORS)
       const wikiTrPromise = fetch(`https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=2&format=json&origin=*`)
         .then(r => r.json())
         .then(d => {
-          const hits = d?.query?.search || [];
-          hits.forEach(h => {
+          (d?.query?.search || []).forEach(h => {
             const snippet = (h.snippet || '').replace(/<[^>]+>/g, '');
             items.push({ title: h.title, url: `https://tr.wikipedia.org/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`, source: 'Wikipedia TR' });
             contextLines.push(`[Wikipedia TR - ${h.title}]: ${snippet}`);
           });
         }).catch(() => {});
 
-      const wikiEnPromise = fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&srlimit=1&format=json&origin=*`)
+      // 3) Reddit Public Real-Time JSON Search (CORS-enabled)
+      const redditPromise = fetch(`https://www.reddit.com/search.json?q=${encodeURIComponent(cleanQ)}&sort=new&limit=3`)
         .then(r => r.json())
         .then(d => {
-          const hits = d?.query?.search || [];
-          hits.forEach(h => {
-            const snippet = (h.snippet || '').replace(/<[^>]+>/g, '');
-            items.push({ title: h.title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(h.title.replace(/ /g, '_'))}`, source: 'Wikipedia EN' });
-            contextLines.push(`[Wikipedia EN - ${h.title}]: ${snippet}`);
+          (d?.data?.children || []).forEach(c => {
+            const p = c?.data;
+            if (p?.title) {
+              items.push({ title: p.title, url: `https://www.reddit.com${p.permalink}`, source: `Reddit • r/${p.subreddit}` });
+              contextLines.push(`[Reddit r/${p.subreddit}]: ${p.title}`);
+            }
           });
         }).catch(() => {});
 
-      const newsPromise = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://news.google.com/rss/search?q=${cleanQ}&hl=tr&gl=TR&ceid=TR:tr`)}`)
+      // 4) HackerNews Algolia Real-Time Search (CORS-enabled)
+      const hnPromise = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(cleanQ)}&hitsPerPage=2`)
         .then(r => r.json())
         .then(d => {
-          const arts = Array.isArray(d?.items) ? d.items.slice(0, 3) : [];
-          arts.forEach(a => {
-            items.push({ title: a.title, url: a.link, source: 'Google Haberler' });
-            contextLines.push(`[Haber]: ${a.title} (${a.pubDate || ''})`);
+          (d?.hits || []).forEach(h => {
+            if (h.title) {
+              items.push({ title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, source: 'HackerNews Güncel' });
+              contextLines.push(`[HN Güncel]: ${h.title}`);
+            }
           });
         }).catch(() => {});
 
       await Promise.race([
-        Promise.allSettled([wikiTrPromise, wikiEnPromise, newsPromise]),
-        new Promise(r => setTimeout(r, 4200))
+        Promise.allSettled([gNewsXmlPromise, wikiTrPromise, redditPromise, hnPromise]),
+        new Promise(r => setTimeout(r, 4500))
       ]);
 
       return { items, contextText: contextLines.join('\n') };
@@ -1351,13 +1693,13 @@
       if (/\b(saat kaç|saati söyle|saat ne|kaç oldu saat)\b/.test(q)) return 'clock';
       if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
-      if (/\b(maç|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu)\b/.test(q)) return 'sports';
-      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar)\b/.test(q)) return 'web';
+      if (/\b(maç|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona)\b/.test(q)) return 'sports';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar|güncel)\b/.test(q)) return 'web';
       return 'chat';
     }
 
     // =========================================================================
-    // 7. GROQ DYNAMIC MODELS & WHISPER / ADAPTIVE VAD
+    // 8. GROQ DYNAMIC MODELS & MULTI-ENGINE STT (HYBRID + WHISPER + WEBSPEECH)
     // =========================================================================
     async function refreshGroqModels(silent = false) {
       const key = (el.inpGroqKey.value || state.groqKey).trim();
@@ -1407,30 +1749,23 @@
     let vadContext = null;
     let vadRaf = null;
     let speechRec = null;
-    let currentAudio = null;
-    let previewAudio = null;
-    let speakAnimRaf = null;
     let stopTailTimer = null;
-    let speechKeepAliveTimer = null;
-
-    function stopAllAudioPlayback() {
-      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-      if (previewAudio) { previewAudio.pause(); previewAudio = null; }
-      if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
-      clearInterval(speechKeepAliveTimer);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      window._activeUtter = null;
-      cancelAnimationFrame(speakAnimRaf);
-      state.previewingVoiceId = null;
-    }
 
     async function startListening() {
-      ensureAudioAwake();
+      await ensureAudioAwake();
       stopAllAudioPlayback();
       clearTimeout(stopTailTimer);
 
-      if (state.sttEngine === 'webspeech') { startWebSpeech(); return; }
+      const engine = state.sttEngine || 'hybrid';
+      if (engine === 'webspeech') {
+        startWebSpeechOnly();
+        return;
+      }
       if (!state.groqKey) {
+        if (engine === 'hybrid' && (window.SpeechRecognition || window.webkitSpeechRecognition)) {
+          startWebSpeechOnly();
+          return;
+        }
         showToast('Önce Ayarlar’dan Groq API anahtarını gir.');
         openSettings();
         return;
@@ -1438,20 +1773,49 @@
 
       try {
         micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
         });
         recordedChunks = [];
         const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
           ? 'audio/webm;codecs=opus'
           : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
 
+        let liveWebSpeechTranscript = '';
+        if (engine === 'hybrid') {
+          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SR) {
+            try {
+              speechRec = new SR();
+              speechRec.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
+              speechRec.interimResults = true;
+              speechRec.continuous = true;
+              speechRec.onresult = e => {
+                let txt = '';
+                for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + ' ';
+                liveWebSpeechTranscript = txt.trim();
+                if (liveWebSpeechTranscript) {
+                  el.userHeardPreview.textContent = `Sen: "${liveWebSpeechTranscript}"`;
+                  el.userHeardPreview.classList.remove('hidden');
+                }
+              };
+              speechRec.onerror = () => {};
+              speechRec.start();
+            } catch (e) {}
+          }
+        }
+
         mediaRecorder = mimeType ? new MediaRecorder(micStream, { mimeType }) : new MediaRecorder(micStream);
         mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
         mediaRecorder.onstop = async () => {
+          if (speechRec) { try { speechRec.stop(); } catch (e) {} speechRec = null; }
           cleanupMic();
           const blob = new Blob(recordedChunks, { type: mimeType || 'audio/webm' });
-          if (blob.size < 1600) { setAppStatus('idle'); return; }
-          await transcribeWithGroq(blob);
+          if (blob.size < 1600) {
+            if (liveWebSpeechTranscript) { await handleUserMessage(liveWebSpeechTranscript); return; }
+            setAppStatus('idle');
+            return;
+          }
+          await transcribeWithGroq(blob, liveWebSpeechTranscript);
         };
 
         mediaRecorder.start(250);
@@ -1472,6 +1836,7 @@
         let speechDetected = false;
         let silenceStart = null;
         const startTs = performance.now();
+        const silenceMs = Math.round((Number(state.vadSilenceSec) || 2.5) * 1000);
 
         const tickVad = () => {
           if (state.status !== 'listening') return;
@@ -1496,10 +1861,10 @@
             silenceStart = null;
           } else if (state.autoVad && speechDetected) {
             if (!silenceStart) silenceStart = performance.now();
-            else if (performance.now() - silenceStart > 2800) {
+            else if (performance.now() - silenceStart > silenceMs) {
               stopTailTimer = setTimeout(() => {
                 if (state.status === 'listening') stopListening();
-              }, 450);
+              }, 420);
               return;
             }
           } else if (state.autoVad && !speechDetected && performance.now() - startTs > 11000) {
@@ -1530,9 +1895,9 @@
       else { cleanupMic(); setAppStatus('idle'); }
     }
 
-    function startWebSpeech() {
+    function startWebSpeechOnly() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { showToast('Tarayıcı Web Speech desteklemiyor, Groq Whisper seçin.'); return; }
+      if (!SR) { showToast('Tarayıcı Web Speech desteklemiyor, Ayarlar > Ses Tanıma menüsünden Whisper seçin.'); return; }
       speechRec = new SR();
       speechRec.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
       speechRec.interimResults = true;
@@ -1560,17 +1925,19 @@
       speechRec.start();
     }
 
-    async function transcribeWithGroq(blob) {
+    const WHISPER_HALLUCINATION_RE = /^(altyazı|izlediğiniz için teşekkürler|abone olmayı unutmayın|teşekkür ederim\.?|thank you\.?)$/i;
+
+    async function transcribeWithGroq(blob, fallbackWebSpeechText = '') {
       setAppStatus('thinking', 'Ses çözümleniyor...');
       setExpression('thinking');
       try {
         const fd = new FormData();
         const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
         fd.append('file', blob, `audio.${ext}`);
-        fd.append('model', state.sttEngine === 'whisper-large-v3' ? 'whisper-large-v3' : 'whisper-large-v3-turbo');
+        const model = state.sttEngine === 'whisper-large-v3-turbo' ? 'whisper-large-v3-turbo' : 'whisper-large-v3';
+        fd.append('model', model);
         fd.append('temperature', '0');
         if (state.language !== 'auto') fd.append('language', state.language);
-        if (state.language === 'tr') fd.append('prompt', 'Merhaba Bubble, Türkçe günlük sesli sohbet.');
 
         const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
           method: 'POST',
@@ -1579,7 +1946,10 @@
         });
         if (!res.ok) throw new Error(`Groq STT ${res.status}`);
         const data = await res.json();
-        const text = (data.text || '').trim();
+        let text = (data.text || '').trim();
+        if (WHISPER_HALLUCINATION_RE.test(text)) text = '';
+
+        if (!text && fallbackWebSpeechText) text = fallbackWebSpeechText;
         if (!text) {
           setAppStatus('idle');
           setExpression('unsure');
@@ -1588,6 +1958,10 @@
         }
         await handleUserMessage(text);
       } catch (err) {
+        if (fallbackWebSpeechText) {
+          await handleUserMessage(fallbackWebSpeechText);
+          return;
+        }
         setAppStatus('idle');
         setExpression('sad');
         showToast('Ses çözümleme hatası: ' + err.message);
@@ -1595,7 +1969,7 @@
     }
 
     // =========================================================================
-    // 8. GROQ LLM + JOKES + LIVE RESEARCH + 14 EXPRESSIONS
+    // 9. GROQ LLM + JOKES + LIVE RESEARCH + 14 EXPRESSIONS
     // =========================================================================
     function buildSystemPrompt(liveToolContext = '') {
       const exprList = BLOBATAR_EXPRESSIONS.map(e => `- ${e.id}: ${e.desc}`).join('\n');
@@ -1605,10 +1979,11 @@
 
       const now = new Date();
       const nowStr = `${now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} Saat: ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+      const locStr = state.geoCoords?.city ? `Kullanıcının konumu: ${state.geoCoords.district ? state.geoCoords.district + ', ' : ''}${state.geoCoords.city}.` : '';
 
       return `${state.persona}
 Adın: ${state.assistantName}. ${langNote}
-Şu anki yerel zaman: ${nowStr}.
+Şu anki yerel zaman: ${nowStr}. ${locStr}
 
 Senin yüzün bir Blobatar ve şu 14 duygu/ifadeye (expression) sahipsin:
 ${exprList}
@@ -1635,11 +2010,11 @@ Kurallar:
     async function speakQuickFiller(line) {
       el.liveCaptionText.textContent = line;
       setExpression('thinking');
-      await speakText(line, true); // non-blocking / don't trigger hands-free loop
+      await speakText(line, true);
     }
 
     async function handleUserMessage(userText) {
-      ensureAudioAwake();
+      await ensureAudioAwake();
       if (!state.groqKey) {
         showToast('Önce Ayarlar’dan Groq API anahtarını gir.');
         openSettings();
@@ -1672,12 +2047,12 @@ Kurallar:
           showStageWidget('weather', w);
           liveToolContext = `Canlı Hava Durumu (${w.city}): ${Math.round(w.temp)}°C, ${w.desc}, hissedilen ${Math.round(w.feels)}°C, nem %${w.humidity}, rüzgar ${Math.round(w.wind)} km/s.`;
         } catch (e) {
-          liveToolContext = 'Hava durumu verisi alınamadı, kullanıcıya nazikçe tekrar şehir adı sormasını söyle.';
+          liveToolContext = 'Hava durumu verisi alınamadı, kullanıcıya konum izni vermesini veya şehir adı söylemesini rica et.';
         }
         await fillerPromise;
       } else if (intent === 'sports') {
         const filler = SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)];
-        setAppStatus('thinking', 'Maç sonuçları taranıyor...');
+        setAppStatus('thinking', 'Skorboard taranıyor...');
         const fillerPromise = speakQuickFiller(filler);
         try {
           const s = await fetchFreeSports(userText);
@@ -1689,7 +2064,7 @@ Kurallar:
         await fillerPromise;
       } else if (intent === 'web') {
         const filler = SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)];
-        setAppStatus('thinking', 'İnternet taranıyor...');
+        setAppStatus('thinking', 'Güncel kaynaklar taranıyor...');
         const fillerPromise = speakQuickFiller(filler);
         try {
           const web = await fetchFreeWebResearch(userText);
@@ -1747,12 +2122,12 @@ Kurallar:
     }
 
     // =========================================================================
-    // 9. ELEVENLABS & BROWSER TTS (ZERO CUTOFFS)
+    // 10. ELEVENLABS (WEB AUDIO API) & CHUNKED BROWSER TTS (ZERO CUTOFFS)
     // =========================================================================
     async function speakText(text, isFiller = false) {
       stopAllAudioPlayback();
       setAppStatus('speaking', `${state.assistantName} konuşuyor...`);
-      ensureAudioAwake();
+      await ensureAudioAwake();
 
       if (!state.elevenKey) {
         return speakWithBrowserFallback(text, isFiller);
@@ -1783,33 +2158,12 @@ Kurallar:
           throw new Error(`ElevenLabs ${res.status}: ${errBody.slice(0, 80)}`);
         }
 
-        const audioBlob = await res.blob();
-        state.audioUrl = URL.createObjectURL(audioBlob);
-        currentAudio = new Audio(state.audioUrl);
-        currentAudio.preload = 'auto';
-
+        const arrayBuffer = await res.arrayBuffer();
         await new Promise(resolve => {
-          const timer = setTimeout(resolve, 600);
-          currentAudio.addEventListener('canplaythrough', () => { clearTimeout(timer); resolve(); }, { once: true });
-          currentAudio.load();
-        });
-        ensureAudioAwake();
-        await new Promise(r => setTimeout(r, 180));
-
-        const animateSpeaking = () => {
-          if (state.status !== 'speaking') return;
-          const energy = 0.25 + Math.abs(Math.sin(performance.now() * 0.013)) * 0.55;
-          el.speakAura.style.transform = `scale(${(1 + energy * 0.18).toFixed(3)})`;
-          updateWaveBars(energy);
-          speakAnimRaf = requestAnimationFrame(animateSpeaking);
-        };
-
-        await new Promise(resolvePlay => {
-          currentAudio.onplay = () => { speakAnimRaf = requestAnimationFrame(animateSpeaking); };
-          currentAudio.onended = () => { finishSpeaking(isFiller); resolvePlay(); };
-          currentAudio.onerror = () => { finishSpeaking(isFiller); resolvePlay(); };
-          currentAudio.currentTime = 0;
-          currentAudio.play().catch(() => { finishSpeaking(isFiller); resolvePlay(); });
+          playAudioArrayBufferZeroCutoff(arrayBuffer, () => {
+            finishSpeaking(isFiller);
+            resolve();
+          });
         });
       } catch (err) {
         if (!isFiller) showToast('ElevenLabs hatası, tarayıcı sesine geçildi.');
@@ -1820,35 +2174,54 @@ Kurallar:
     function speakWithBrowserFallback(text, isFiller = false) {
       return new Promise(resolve => {
         if (!('speechSynthesis' in window)) { finishSpeaking(isFiller); resolve(); return; }
-        window.speechSynthesis.cancel();
+        const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+        if (wasBusy) window.speechSynthesis.cancel();
         ensureAudioAwake();
 
-        setTimeout(() => {
-          if (state.status !== 'speaking') { resolve(); return; }
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
+        const chunks = text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text];
+        const targetLang = state.language === 'en' ? 'en-US' : 'tr-TR';
+        const voices = cachedSynthVoices.length ? cachedSynthVoices : window.speechSynthesis.getVoices();
+        const preferredVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) || null;
+
+        let idx = 0;
+        const myToken = ttsPlaybackToken;
+
+        const animateFallback = () => {
+          if (state.status !== 'speaking' || myToken !== ttsPlaybackToken) return;
+          const e = 0.2 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.5;
+          el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
+          updateWaveBars(e);
+          speakAnimRaf = requestAnimationFrame(animateFallback);
+        };
+
+        const speakNextChunk = () => {
+          if (myToken !== ttsPlaybackToken || idx >= chunks.length) {
+            finishSpeaking(isFiller);
+            resolve();
+            return;
+          }
+          const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+          utter.lang = targetLang;
+          if (preferredVoice) utter.voice = preferredVoice;
           window._activeUtter = utter;
 
-          const animateFallback = () => {
-            if (state.status !== 'speaking') return;
-            const e = 0.2 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.5;
-            el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
-            updateWaveBars(e);
-            speakAnimRaf = requestAnimationFrame(animateFallback);
-          };
           utter.onstart = () => {
-            speakAnimRaf = requestAnimationFrame(animateFallback);
-            speechKeepAliveTimer = setInterval(() => {
-              if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-                window.speechSynthesis.pause();
-                window.speechSynthesis.resume();
-              }
-            }, 8000);
+            if (idx === 1) {
+              speakAnimRaf = requestAnimationFrame(animateFallback);
+              speechKeepAliveTimer = setInterval(() => {
+                if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+                  window.speechSynthesis.pause();
+                  window.speechSynthesis.resume();
+                }
+              }, 7000);
+            }
           };
-          utter.onend = () => { finishSpeaking(isFiller); resolve(); };
+          utter.onend = () => speakNextChunk();
           utter.onerror = () => { finishSpeaking(isFiller); resolve(); };
           window.speechSynthesis.speak(utter);
-        }, 180);
+        };
+
+        setTimeout(speakNextChunk, wasBusy ? 240 : 60);
       });
     }
 
@@ -1867,7 +2240,7 @@ Kurallar:
     }
 
     // =========================================================================
-    // 10. ELEVENLABS BLOBATAR VOICE GALLERY + "BUBBLE" SILENT HEALTH TEST
+    // 11. ELEVENLABS BLOBATAR VOICE GALLERY + "BUBBLE" SILENT HEALTH TEST
     // =========================================================================
     function getHealthMap() {
       const sig = getElevenKeySig();
@@ -2001,7 +2374,7 @@ Kurallar:
 
     async function playVoiceTestPreview(voice) {
       stopAllAudioPlayback();
-      ensureAudioAwake();
+      await ensureAudioAwake();
       state.previewingVoiceId = voice.voice_id;
       renderVoiceCircles();
 
@@ -2028,14 +2401,14 @@ Kurallar:
           if (res.ok) {
             health[voice.voice_id] = 'ok';
             saveState();
-            const blob = await res.blob();
-            const url = URL.createObjectURL(blob);
-            previewAudio = new Audio(url);
-            previewAudio.preload = 'auto';
-            previewAudio.onended = () => { URL.revokeObjectURL(url); state.previewingVoiceId = null; renderVoiceCircles(); };
-            previewAudio.onerror = () => { URL.revokeObjectURL(url); state.previewingVoiceId = null; renderVoiceCircles(); };
-            await new Promise(r => setTimeout(r, 120));
-            await previewAudio.play();
+            const arr = await res.arrayBuffer();
+            await new Promise(resolve => {
+              playAudioArrayBufferZeroCutoff(arr, () => {
+                state.previewingVoiceId = null;
+                renderVoiceCircles();
+                resolve();
+              });
+            });
             return;
           } else {
             health[voice.voice_id] = 'fail';
@@ -2053,10 +2426,10 @@ Kurallar:
 
       if (voice.preview_url) {
         try {
-          previewAudio = new Audio(voice.preview_url);
-          previewAudio.onended = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
-          previewAudio.onerror = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
-          await previewAudio.play();
+          fallbackAudioEl = new Audio(voice.preview_url);
+          fallbackAudioEl.onended = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
+          fallbackAudioEl.onerror = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
+          await fallbackAudioEl.play();
           return;
         } catch (e) {}
       }
@@ -2120,8 +2493,21 @@ Kurallar:
     }
 
     // =========================================================================
-    // 11. UI RENDERERS & EVENTS
+    // 12. UI RENDERERS & EVENTS
     // =========================================================================
+    function renderSttCards() {
+      const hasWebSpeech = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+      el.sttSupportBadge.textContent = hasWebSpeech ? 'Web Speech + Whisper Aktif' : 'Whisper Aktif';
+      document.querySelectorAll('.stt-card').forEach(card => {
+        const active = card.dataset.stt === state.sttEngine;
+        card.className = active
+          ? 'stt-card w-full p-3 rounded-2xl border border-sky-400 bg-sky-500/15 text-left transition flex items-start justify-between gap-2'
+          : 'stt-card w-full p-3 rounded-2xl border border-white/10 bg-slate-950/50 text-left transition flex items-start justify-between gap-2 hover:bg-white/5';
+        const chk = card.querySelector('.stt-check');
+        if (chk) chk.textContent = active ? '✓ Seçili' : '';
+      });
+    }
+
     function renderHistory() {
       const count = state.messages.length;
       el.msgCountBadge.textContent = count;
@@ -2189,15 +2575,17 @@ Kurallar:
     function openSettings() {
       el.inpGroqKey.value = state.groqKey;
       populateGroqModels();
-      el.selSttEngine.value = state.sttEngine;
       el.inpElevenKey.value = state.elevenKey;
       el.selElevenModel.value = state.elevenModel;
       updateKeyBadges();
       updateSelectedVoiceSummary();
+      renderSttCards();
       el.rngStability.value = state.stability; el.valStability.textContent = Number(state.stability).toFixed(2);
       el.rngSimilarity.value = state.similarity; el.valSimilarity.textContent = Number(state.similarity).toFixed(2);
       el.rngStyle.value = state.style; el.valStyle.textContent = Number(state.style).toFixed(2);
       el.rngSpeed.value = state.speed; el.valSpeed.textContent = Number(state.speed).toFixed(2);
+      el.chkAutoVad.checked = state.autoVad;
+      el.rngVadSilence.value = state.vadSilenceSec; el.valVadSilence.textContent = `${Number(state.vadSilenceSec).toFixed(1)} sn`;
       el.inpAvatarName.value = state.avatarName;
       el.selAvatarShape.value = state.avatarShape;
       el.selAvatarBg.value = state.avatarBg;
@@ -2206,8 +2594,8 @@ Kurallar:
       el.inpAssistantName.value = state.assistantName;
       el.selLanguage.value = state.language;
       el.txtPersona.value = state.persona;
-      el.chkAutoVad.checked = state.autoVad;
 
+      updateGeoUi();
       updateSettingsPreview();
       openSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel);
       if (state.groqKey) refreshGroqModels(true);
@@ -2216,6 +2604,7 @@ Kurallar:
     function syncUiWithState() {
       el.headerBrandName.textContent = state.assistantName || 'Bubble';
       updateKeyBadges();
+      updateGeoUi();
       el.handsFreeIconWrap.className = state.handsFree
         ? 'w-12 h-12 rounded-2xl bg-emerald-500/25 border border-emerald-400/50 flex items-center justify-center transition group-active:scale-95'
         : 'w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95';
@@ -2269,6 +2658,8 @@ Kurallar:
 
       el.btnOpenSettings.addEventListener('click', openSettings);
       el.apiAlertBanner.addEventListener('click', openSettings);
+      el.geoAlertBanner.addEventListener('click', () => detectUserLocation(true));
+      el.btnRefreshGeo.addEventListener('click', () => detectUserLocation(true));
       el.btnCloseSettings.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
       el.settingsBackdrop.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
 
@@ -2312,11 +2703,26 @@ Kurallar:
           document.querySelectorAll('.settings-tab').forEach(b => {
             const active = b.dataset.tab === target;
             b.className = active
-              ? 'settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition'
-              : 'settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition';
+              ? 'settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition'
+              : 'settings-tab shrink-0 flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition';
           });
           document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${target}`));
         });
+      });
+
+      document.getElementById('sttEngineCards').addEventListener('click', e => {
+        const card = e.target.closest('.stt-card');
+        if (!card) return;
+        state.sttEngine = card.dataset.stt;
+        saveState();
+        renderSttCards();
+        showToast(`Ses tanıma motoru değiştirildi!`);
+      });
+
+      el.rngVadSilence.addEventListener('input', e => {
+        state.vadSilenceSec = Number(e.target.value);
+        el.valVadSilence.textContent = `${state.vadSilenceSec.toFixed(1)} sn`;
+        saveState();
       });
 
       el.btnOpenVoiceGallery.addEventListener('click', () => {
@@ -2389,13 +2795,14 @@ Kurallar:
       el.btnSaveSettings.addEventListener('click', () => {
         state.groqKey = el.inpGroqKey.value.trim();
         state.groqModel = el.selGroqModel.value;
-        state.sttEngine = el.selSttEngine.value;
         state.elevenKey = el.inpElevenKey.value.trim();
         state.elevenModel = el.selElevenModel.value;
         state.stability = Number(el.rngStability.value);
         state.similarity = Number(el.rngSimilarity.value);
         state.style = Number(el.rngStyle.value);
         state.speed = Number(el.rngSpeed.value);
+        state.autoVad = el.chkAutoVad.checked;
+        state.vadSilenceSec = Number(el.rngVadSilence.value);
         state.avatarName = el.inpAvatarName.value.trim() || 'hasanbkaylan';
         state.avatarShape = el.selAvatarShape.value;
         state.avatarBg = el.selAvatarBg.value;
@@ -2404,7 +2811,6 @@ Kurallar:
         state.assistantName = el.inpAssistantName.value.trim() || 'Bubble';
         state.language = el.selLanguage.value;
         state.persona = el.txtPersona.value.trim() || PERSONA_PRESETS.cheerful;
-        state.autoVad = el.chkAutoVad.checked;
 
         saveState();
         syncUiWithState();
@@ -2419,6 +2825,7 @@ Kurallar:
     bindEvents();
     syncUiWithState();
     loadOfficialBlobatar();
+    detectUserLocation(false);
   </script>
 </body>
 </html>
