@@ -369,6 +369,10 @@
                 <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Ses Motoru (TTS) Seçimi</h3>
                 <span class="text-[10px] text-slate-400">4 Motor + Otomatik Yedek</span>
               </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] text-amber-200/80">Tüm API'siz motorlar popup'sız ve anlık çalışır</span>
+                <button id="btnTestSelectedTts" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 text-[10px] font-semibold border border-amber-400/30 active:scale-95 transition">Sesi Test Et</button>
+              </div>
               <div id="ttsEngineCards" class="grid grid-cols-2 gap-2">
                 <button type="button" data-tts="elevenlabs" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">ElevenLabs</p>
@@ -376,15 +380,19 @@
                 </button>
                 <button type="button" data-tts="bubble-cute" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">Bubble Tatlı Ton</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Neşeli &amp; Hızlı</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Neşeli &amp; Canlı</p>
                 </button>
                 <button type="button" data-tts="browser" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">Google / Cihaz TTS</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Doğal TR</p>
+                  <p class="text-[11px] font-bold text-white">Google / Cihaz Doğal</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Standart TR</p>
                 </button>
-                <button type="button" data-tts="openai-custom" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">OpenAI / Özel TTS</p>
-                  <p class="text-[10px] text-slate-400">API Key • tts-1 / Kokoro</p>
+                <button type="button" data-tts="bubble-deep" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Bilge / Tok Ton</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Sakin &amp; Net</p>
+                </button>
+                <button type="button" data-tts="openai-custom" class="tts-card col-span-2 p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">OpenAI TTS (tts-1 / nova, shimmer, alloy)</p>
+                  <p class="text-[10px] text-slate-400">Opsiyonel OpenAI Key ile yüksek kalite</p>
                 </button>
               </div>
               <div id="extraTtsVoiceRow" class="grid grid-cols-2 gap-2 pt-1">
@@ -1782,7 +1790,10 @@
               ...(Array.isArray(nextRes?.events) ? nextRes.events.slice(0, 2) : []),
               ...(Array.isArray(lastRes?.results) ? lastRes.results.slice(0, 3) : [])
             ];
-            matches = rawEvents.map(ev => {
+            const thirtyFiveDaysAgo = Date.now() - 35 * 86400000;
+            matches = rawEvents
+              .filter(ev => !ev.dateEvent || Date.parse(ev.dateEvent) >= thirtyFiveDaysAgo)
+              .map(ev => {
               const hScore = ev.intHomeScore != null ? ev.intHomeScore : '';
               const aScore = ev.intAwayScore != null ? ev.intAwayScore : '';
               const hasScore = hScore !== '' && aScore !== '';
@@ -1814,11 +1825,20 @@
           else if (/nba|basket/.test(q)) { leaguePath = 'basketball/nba'; title = 'NBA Skorboard'; }
         }
         try {
-          const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard`);
+          const fmt = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+          const dStart = new Date(Date.now() - 14 * 86400000);
+          const dEnd = new Date(Date.now() + 14 * 86400000);
+          const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard?dates=${fmt(dStart)}-${fmt(dEnd)}`);
           if (res.ok) {
             const data = await res.json();
-            if (Array.isArray(data.events) && data.events.length > 0) {
-              matches = parseEspnEvents(data.events).slice(0, 5);
+            let evs = Array.isArray(data.events) ? data.events : [];
+            if (teamInfo) {
+              const needle = teamInfo.tsdb.toLowerCase();
+              const trNeedle = teamInfo.trName.toLowerCase();
+              evs = evs.filter(ev => (ev.name || '').toLowerCase().includes(needle) || (ev.name || '').toLowerCase().includes(trNeedle));
+            }
+            if (evs.length > 0) {
+              matches = parseEspnEvents(evs).slice(0, 5);
             }
           }
         } catch (e) {}
@@ -1871,50 +1891,71 @@
       return { rows, contextText: ctx.join(' | ') };
     }
 
-    function pushResearchItem(items, contextLines, item, ctxLine) {
-      if (!item.title || items.some(x => x.title.toLowerCase() === item.title.toLowerCase())) return;
-      items.push(item);
-      if (ctxLine) contextLines.push(ctxLine);
+    function parseNewsTimestamp(pubStr) {
+      if (!pubStr) return 0;
+      const s = String(pubStr).trim();
+      // GDELT format: 20261205T143000Z
+      const gdeltM = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/);
+      if (gdeltM) {
+        return Date.UTC(+gdeltM[1], +gdeltM[2] - 1, +gdeltM[3], +gdeltM[4], +gdeltM[5], +gdeltM[6]);
+      }
+      const ts = Date.parse(s);
+      return Number.isFinite(ts) ? ts : 0;
     }
 
-    async function fetchRssMultiProxy(rssUrl, sourceLabel, items, contextLines, limit = 3) {
+    function isRecentEnough(ts, maxDays = 14) {
+      if (!ts) return true;
+      const ageMs = Date.now() - ts;
+      return ageMs <= maxDays * 86400000 && ageMs >= -86400000 * 2;
+    }
+
+    function pushResearchItem(items, contextLines, item, ctxLine, pubTs = 0) {
+      if (!item.title || items.some(x => x.title.toLowerCase() === item.title.toLowerCase())) return;
+      item.pubTs = pubTs || 0;
+      items.push(item);
+      if (ctxLine) contextLines.push({ ts: pubTs || 0, text: ctxLine });
+    }
+
+    async function fetchRssMultiProxy(rssUrl, sourceLabel, items, contextLines, limit = 4, maxDays = 14) {
+      const addEntry = (title, link, pub) => {
+        if (!title || !link) return;
+        const ts = parseNewsTimestamp(pub);
+        if (ts && !isRecentEnough(ts, maxDays)) return; // Strictly drop stale articles!
+        const dtLabel = ts ? new Date(ts).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) : (pub || '').slice(0, 16);
+        pushResearchItem(
+          items, contextLines,
+          { title, url: link, source: `${sourceLabel} • ${dtLabel}` },
+          `[${sourceLabel} ${dtLabel}]: ${title}`,
+          ts
+        );
+      };
+
       const parseXml = (xmlStr) => {
         const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
-        Array.from(doc.querySelectorAll('item')).slice(0, limit).forEach(n => {
-          const title = n.querySelector('title')?.textContent?.trim();
-          const link = n.querySelector('link')?.textContent?.trim();
-          const pub = n.querySelector('pubDate')?.textContent?.trim() || '';
-          if (title && link) {
-            pushResearchItem(
-              items, contextLines,
-              { title, url: link, source: `${sourceLabel} • ${pub.slice(0, 16)}` },
-              `[${sourceLabel} ${pub.slice(0, 22)}]: ${title}`
-            );
-          }
+        const nodes = Array.from(doc.querySelectorAll('item')).slice(0, limit * 2);
+        if (!nodes.length) throw new Error('empty');
+        nodes.forEach(n => {
+          addEntry(
+            n.querySelector('title')?.textContent?.trim(),
+            n.querySelector('link')?.textContent?.trim(),
+            n.querySelector('pubDate')?.textContent?.trim() || ''
+          );
         });
       };
 
       await Promise.any([
-        fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
-          .then(r => r.json())
-          .then(d => {
-            if (!Array.isArray(d?.items) || d.items.length === 0) throw new Error('empty');
-            d.items.slice(0, limit).forEach(a => {
-              if (a.title && a.link) {
-                pushResearchItem(
-                  items, contextLines,
-                  { title: a.title, url: a.link, source: `${sourceLabel} • ${(a.pubDate || '').slice(0, 16)}` },
-                  `[${sourceLabel} ${a.pubDate || ''}]: ${a.title}`
-                );
-              }
-            });
-          }),
         fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`)
           .then(r => { if (!r.ok) throw new Error('bad'); return r.text(); })
           .then(parseXml),
         fetch(`https://proxy.killcors.com/?url=${encodeURIComponent(rssUrl)}`)
           .then(r => { if (!r.ok) throw new Error('bad'); return r.text(); })
-          .then(parseXml)
+          .then(parseXml),
+        fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
+          .then(r => r.json())
+          .then(d => {
+            if (!Array.isArray(d?.items) || d.items.length === 0) throw new Error('empty');
+            d.items.slice(0, limit * 2).forEach(a => addEntry(a.title, a.link, a.pubDate || ''));
+          })
       ]).catch(() => {});
     }
 
@@ -1942,12 +1983,15 @@
       const gdeltP = fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(cleanQ)}&mode=artlist&format=json&maxrecords=6&timespan=14d&sort=DateDesc`)
         .then(r => r.json())
         .then(d => {
-          (d?.articles || []).slice(0, 4).forEach(a => {
-            if (a.title && a.url) {
+          (d?.articles || []).slice(0, 6).forEach(a => {
+            const ts = parseNewsTimestamp(a.seendate);
+            if (a.title && a.url && isRecentEnough(ts, 14)) {
+              const dtLabel = ts ? new Date(ts).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
               pushResearchItem(
                 items, contextLines,
-                { title: a.title, url: a.url, source: `GDELT • ${a.domain || 'Haber'}` },
-                `[GDELT ${a.seendate?.slice(0, 8) || ''} - ${a.domain || ''}]: ${a.title}`
+                { title: a.title, url: a.url, source: `GDELT • ${dtLabel || a.domain || 'Haber'}` },
+                `[GDELT ${dtLabel} - ${a.domain || ''}]: ${a.title}`,
+                ts
               );
             }
           });
@@ -2131,7 +2175,11 @@
         new Promise(r => setTimeout(r, 5500))
       ]);
 
-      return { items: items.slice(0, 8), contextText: contextLines.join('\n') };
+      items.sort((a, b) => (b.pubTs || 0) - (a.pubTs || 0));
+      const sortedCtx = contextLines
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .map(c => typeof c === 'string' ? c : c.text);
+      return { items: items.slice(0, 8), contextText: sortedCtx.slice(0, 12).join('\n') };
     }
 
     function detectLocalIntent(text) {
@@ -2633,8 +2681,8 @@ Kurallar:
 
       const engine = state.ttsEngine || 'elevenlabs';
 
-      if (engine === 'browser' || engine === 'bubble-cute') {
-        return speakWithBrowserFallback(text, isFiller, engine === 'bubble-cute');
+      if (engine === 'browser' || engine === 'bubble-cute' || engine === 'bubble-deep') {
+        return speakWithBrowserFallback(text, isFiller, engine);
       }
 
       if (engine === 'openai-custom') {
@@ -2688,7 +2736,7 @@ Kurallar:
       }
     }
 
-    function speakWithBrowserFallback(text, isFiller = false, cuteTone = false) {
+    function speakWithBrowserFallback(text, isFiller = false, toneMode = 'browser') {
       return new Promise(resolve => {
         let done = false;
         const complete = () => {
@@ -2733,19 +2781,26 @@ Kurallar:
           const utter = new SpeechSynthesisUtterance(chunks[idx++]);
           utter.lang = targetLang;
           if (preferredVoice) utter.voice = preferredVoice;
-          if (cuteTone) { utter.pitch = 1.16; utter.rate = Math.min(1.15, Number(state.speed || 1) * 1.05); }
-          else { utter.rate = Number(state.speed || 1); }
+          if (toneMode === 'bubble-cute' || toneMode === true) {
+            utter.pitch = 1.15; utter.rate = Math.min(1.15, Number(state.speed || 1) * 1.04);
+          } else if (toneMode === 'bubble-deep') {
+            utter.pitch = 0.88; utter.rate = Math.max(0.85, Number(state.speed || 1) * 0.96);
+          } else {
+            utter.pitch = 1.0; utter.rate = Number(state.speed || 1);
+          }
           window._activeUtter = utter;
 
           utter.onstart = () => {
             if (idx === 1) {
               speakAnimRaf = requestAnimationFrame(animateFallback);
-              speechKeepAliveTimer = setInterval(() => {
-                if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-                  window.speechSynthesis.pause();
-                  window.speechSynthesis.resume();
-                }
-              }, 7000);
+              if (!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) {
+                speechKeepAliveTimer = setInterval(() => {
+                  if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+                    window.speechSynthesis.pause();
+                    window.speechSynthesis.resume();
+                  }
+                }, 10000);
+              }
             }
           };
           utter.onend = () => speakNextChunk();
@@ -3313,6 +3368,10 @@ Kurallar:
         saveState();
       });
 
+      document.getElementById('btnTestSelectedTts')?.addEventListener('click', async () => {
+        await ensureAudioAwake();
+        speakText('Merhaba, ben Bubble! Sesim şimdi nasıl geliyor?', false);
+      });
       el.btnOpenVoiceGallery.addEventListener('click', () => {
         renderVoiceCircles();
         openSheet(el.voiceGalleryModal, el.voiceGalleryBackdrop, el.voiceGalleryPanel);
