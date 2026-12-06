@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bubble — Blobatar Sesli Asistan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/blobatar@2.7.0/dist/motion.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/blobatar@2.7.0/dist/gaze.css" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --bg-glow: rgba(45, 212, 191, 0.24);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #090d16;
+      color: #f8fafc;
+      user-select: none;
+    }
+    .app-shell {
+      height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      padding-top: var(--safe-top);
+      padding-bottom: var(--safe-bottom);
+      background:
+        radial-gradient(circle at 50% 36%, var(--bg-glow) 0%, rgba(9, 13, 22, 0) 62%),
+        linear-gradient(180deg, #0b1020 0%, #070a12 100%);
+      transition: background 0.6s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Official Blobatar sizing & mobile touch-screen motion.css keep-running override */
+    #blobatarMount svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #avatarPreviewMini svg,
+    .voice-blobatar-wrap svg,
+    #selectedVoiceOrb svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    @media not ((hover: hover) and (pointer: fine)) {
+      .mo-root.mo-always,
+      .mo-root.mo-always * {
+        animation-play-state: running !important;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mo-root.mo-always,
+      .mo-root.mo-always * {
+        animation-play-state: paused !important;
+      }
+    }
+
+    /* Outer status rings ONLY (official motion.css handles all avatar animations!) */
+    @keyframes micPulseRing {
+      0% { transform: scale(0.90); opacity: 0.8; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+    @keyframes thinkOrbit {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .avatar-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .listen-ring {
+      position: absolute;
+      inset: -14px;
+      border-radius: 9999px;
+      border: 2px solid rgba(56, 189, 248, 0.6);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .state-listening .listen-ring-1 { animation: micPulseRing 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+    .state-listening .listen-ring-2 { animation: micPulseRing 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.55s infinite; }
+
+    .think-ring {
+      position: absolute;
+      inset: -12px;
+      border-radius: 9999px;
+      border: 2px dashed rgba(167, 139, 250, 0.6);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .state-thinking .think-ring {
+      opacity: 1;
+      animation: thinkOrbit 6s linear infinite;
+    }
+
+    .speak-aura {
+      position: absolute;
+      inset: -18px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(45, 212, 191, 0.36) 0%, transparent 72%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.08s linear;
+    }
+    .state-speaking .speak-aura { opacity: 1; }
+
+    .sheet-backdrop { transition: opacity 0.25s ease; }
+    .sheet-panel { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #818cf8;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between px-4 pt-3 pb-2 z-20 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shadow-inner">
+          <span class="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse"></span>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 id="headerBrandName" class="text-base font-bold tracking-tight text-white">Bubble</h1>
+            <span id="emotionBadge" class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-teal-200 border border-white/10">idle</span>
+          </div>
+          <p id="statusText" class="text-[11px] text-slate-400 leading-tight">Dinlemeye hazır</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnToggleHistory" type="button" aria-label="Sohbet Geçmişi" class="relative w-10 h-10 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 flex items-center justify-center transition">
+          <svg class="w-5 h-5 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <span id="msgCountBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-500 text-[10px] font-bold text-white flex items-center justify-center">0</span>
+        </button>
+        <button id="btnOpenSettings" type="button" aria-label="Ayarlar" class="w-10 h-10 rounded-2xl bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 flex items-center justify-center transition">
+          <svg class="w-5 h-5 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="flex-1 flex flex-col items-center justify-between px-4 py-2 min-h-0 relative z-10">
+      <button id="apiAlertBanner" type="button" class="hidden max-w-sm w-full px-3.5 py-2 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs flex items-center justify-between gap-2 backdrop-blur-md active:scale-[0.98] transition">
+        <span class="truncate font-medium">Groq API anahtarı girilmedi — Ayarlar'dan ekle</span>
+        <span class="shrink-0 font-semibold underline">Aç</span>
+      </button>
+
+      <!-- Blobatar Centerpiece -->
+      <div class="flex-1 flex flex-col items-center justify-center w-full max-w-md min-h-0">
+        <div id="avatarStage" class="avatar-stage">
+          <div class="listen-ring listen-ring-1"></div>
+          <div class="listen-ring listen-ring-2"></div>
+          <div class="think-ring"></div>
+          <div id="speakAura" class="speak-aura"></div>
+          <div id="blobatarMount" class="w-[220px] h-[220px] sm:w-[250px] sm:h-[250px] drop-shadow-[0_24px_48px_rgba(0,0,0,0.6)]"></div>
+        </div>
+
+        <!-- Audio / Mic Level Visualizer -->
+        <div id="waveBars" class="flex items-center justify-center gap-1 h-6 mt-3 opacity-45 transition-opacity duration-300">
+          <span class="wave-bar w-1 h-1.5 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-2.5 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-3 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-2 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-3.5 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-2 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-3 rounded-full bg-teal-300 transition-all duration-75"></span>
+          <span class="wave-bar w-1 h-1.5 rounded-full bg-teal-300 transition-all duration-75"></span>
+        </div>
+
+        <!-- Live Bubble Speech Card -->
+        <div class="w-full max-w-md mt-4 px-2">
+          <div id="liveCaptionCard" class="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur-xl px-4 py-3.5 text-center shadow-lg min-h-[72px] flex flex-col items-center justify-center">
+            <p id="userHeardPreview" class="hidden text-[11px] text-teal-300/90 mb-1 line-clamp-1 font-medium"></p>
+            <p id="liveCaptionText" class="text-sm sm:text-[15px] text-slate-100 leading-relaxed line-clamp-4">
+              Merhaba! Ben Bubble. Mikrofona dokun ve benimle konuş.
+            </p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Optional Text Input Bar -->
+    <div id="textInputBar" class="hidden px-4 pb-2 z-20 shrink-0 max-w-md w-full mx-auto">
+      <form id="textChatForm" class="flex items-center gap-2 bg-slate-900/90 border border-white/15 rounded-2xl p-1.5 backdrop-blur-xl shadow-xl">
+        <input id="textChatInput" type="text" placeholder="Bubble'a bir şey yaz..." autocomplete="off" class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 px-3 py-2 outline-none" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white text-xs font-semibold transition">Gönder</button>
+      </form>
+    </div>
+
+    <!-- Bottom Control Dock -->
+    <footer class="px-5 pt-2 pb-5 z-20 shrink-0">
+      <div class="max-w-md mx-auto flex items-center justify-around gap-4">
+        <button id="btnHandsFree" type="button" class="flex flex-col items-center gap-1 group">
+          <div id="handsFreeIconWrap" class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95">
+            <svg class="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </div>
+          <span id="handsFreeLabel" class="text-[10px] font-medium text-slate-400">Sürekli Mod</span>
+        </button>
+
+        <button id="btnMic" type="button" aria-label="Mikrofon" class="relative w-20 h-20 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 shadow-[0_10px_30px_rgba(99,102,241,0.45)] border-2 border-white/25 flex items-center justify-center active:scale-95 transition-all duration-200">
+          <svg id="micIcon" class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+          <svg id="stopIcon" class="hidden w-7 h-7 text-white" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="6" width="12" height="12" rx="3" />
+          </svg>
+        </button>
+
+        <button id="btnToggleKeyboard" type="button" class="flex flex-col items-center gap-1 group">
+          <div id="keyboardIconWrap" class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95">
+            <svg class="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </div>
+          <span class="text-[10px] font-medium text-slate-400">Yaz</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Toast -->
+    <div id="toast" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-2xl bg-slate-900/95 border border-white/15 text-xs font-medium text-white shadow-2xl opacity-0 translate-y-[-8px] transition-all duration-200 max-w-[90vw] text-center"></div>
+
+    <!-- Transcript History Drawer -->
+    <div id="historyDrawer" class="fixed inset-0 z-40 hidden">
+      <div id="historyBackdrop" class="sheet-backdrop absolute inset-0 bg-black/60 backdrop-blur-sm opacity-0"></div>
+      <div id="historyPanel" class="sheet-panel absolute bottom-0 inset-x-0 max-h-[82dvh] bg-[#0e1424] border-t border-white/15 rounded-t-3xl flex flex-col translate-y-full">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+          <div>
+            <h2 class="text-base font-bold text-white">Sohbet Geçmişi</h2>
+            <p class="text-[11px] text-slate-400">Her mesajda Bubble'ın seçtiği duygu durumu</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnClearChat" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-semibold border border-rose-400/20 active:scale-95 transition">Temizle</button>
+            <button id="btnCloseHistory" type="button" class="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-slate-300">✕</button>
+          </div>
+        </div>
+        <div id="historyList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- Settings Bottom Sheet -->
+    <div id="settingsModal" class="fixed inset-0 z-40 hidden">
+      <div id="settingsBackdrop" class="sheet-backdrop absolute inset-0 bg-black/65 backdrop-blur-sm opacity-0"></div>
+      <div id="settingsPanel" class="sheet-panel absolute bottom-0 inset-x-0 max-h-[90dvh] bg-[#0e1424] border-t border-white/15 rounded-t-3xl flex flex-col translate-y-full">
+        <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-white/10 shrink-0">
+          <h2 class="text-base font-bold text-white">Bubble Ayarları</h2>
+          <button id="btnCloseSettings" type="button" class="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-slate-300">✕</button>
+        </div>
+
+        <div class="flex gap-1.5 px-4 pt-3 pb-2 border-b border-white/5 shrink-0">
+          <button type="button" data-tab="api" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition">API &amp; Ses</button>
+          <button type="button" data-tab="avatar" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Avatar</button>
+          <button type="button" data-tab="persona" class="settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition">Kişilik</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+          <!-- TAB 1: API & SES -->
+          <div id="tab-api" class="tab-pane space-y-5">
+            <section class="space-y-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Groq API (Beyin &amp; Dinleme)</h3>
+                  <span id="groqSavedBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">✓ Kayıtlı</span>
+                </div>
+                <a href="https://console.groq.com/keys" target="_blank" rel="noopener" class="text-[11px] text-indigo-400 underline">Anahtar Al</a>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Groq API Key (Otomatik hatırlanır)</label>
+                <div class="relative flex items-center">
+                  <input id="inpGroqKey" type="password" placeholder="gsk_..." autocomplete="off" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-indigo-400" />
+                  <button type="button" id="btnToggleGroqVis" class="absolute right-2.5 text-[11px] text-slate-400 hover:text-white px-1">Göster</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] text-slate-400">Sohbet Modeli (<span id="groqModelCount">4</span>)</label>
+                    <button id="btnRefreshGroqModels" type="button" class="text-[11px] font-semibold text-indigo-300 hover:underline">API'den Çek</button>
+                  </div>
+                  <select id="selGroqModel" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Mikrofon Algılama (STT)</label>
+                  <select id="selSttEngine" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                    <option value="whisper-large-v3-turbo">Groq Whisper v3 Turbo (Hızlı)</option>
+                    <option value="whisper-large-v3">Groq Whisper v3 (En Doğru)</option>
+                    <option value="webspeech">Tarayıcı Web Speech (Ücretsiz)</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <section class="space-y-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">ElevenLabs (Seslendirme)</h3>
+                  <span id="elevenSavedBadge" class="hidden text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">✓ Kayıtlı</span>
+                </div>
+                <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener" class="text-[11px] text-emerald-400 underline">Anahtar Al</a>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">ElevenLabs API Key (Otomatik hatırlanır)</label>
+                <div class="relative flex items-center">
+                  <input id="inpElevenKey" type="password" placeholder="sk_..." autocomplete="off" class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-emerald-400" />
+                  <button type="button" id="btnToggleElevenVis" class="absolute right-2.5 text-[11px] text-slate-400 hover:text-white px-1">Göster</button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">TTS Modeli</label>
+                <select id="selElevenModel" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                  <option value="eleven_flash_v2_5">Eleven Flash v2.5 (~100ms, Türkçe Dahil)</option>
+                  <option value="eleven_v4_turbo">Eleven v4 Turbo (En Güncel Gerçek Zamanlı)</option>
+                  <option value="eleven_v4">Eleven v4 (En Yüksek Duygu)</option>
+                  <option value="eleven_v3_conversational">Eleven v3 Conversational</option>
+                  <option value="eleven_multilingual_v2">Eleven Multilingual v2</option>
+                </select>
+              </div>
+
+              <!-- Dedicated ElevenLabs Voice Gallery Button -->
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1.5">Ses Seçimi (<span id="voiceCountLabel">20</span> ses)</label>
+                <button id="btnOpenVoiceGallery" type="button" class="w-full px-3.5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 border border-emerald-400/30 flex items-center justify-between gap-3 active:scale-[0.99] transition">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span id="selectedVoiceOrb" class="w-10 h-10 rounded-full bg-slate-900/80 border border-emerald-400/40 shrink-0 flex items-center justify-center overflow-hidden p-1 shadow"></span>
+                    <div class="text-left min-w-0">
+                      <p id="selectedVoiceName" class="text-xs font-bold text-white truncate">Belma (Türkçe • Neşeli)</p>
+                      <p class="text-[10px] text-emerald-300/90">Blobatar ses galerisini aç • "Merhaba, ben Bubble"</p>
+                    </div>
+                  </div>
+                  <span class="text-xs font-semibold text-emerald-300 shrink-0">Değiştir →</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Kararlılık</span><span id="valStability">0.50</span>
+                  </div>
+                  <input id="rngStability" type="range" min="0" max="1" step="0.05" value="0.5" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Benzerlik</span><span id="valSimilarity">0.75</span>
+                  </div>
+                  <input id="rngSimilarity" type="range" min="0" max="1" step="0.05" value="0.75" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Stil / İfade</span><span id="valStyle">0.35</span>
+                  </div>
+                  <input id="rngStyle" type="range" min="0" max="1" step="0.05" value="0.35" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                    <span>Hız</span><span id="valSpeed">1.00</span>
+                  </div>
+                  <input id="rngSpeed" type="range" min="0.7" max="1.2" step="0.05" value="1.0" class="w-full" />
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- TAB 2: AVATAR -->
+          <div id="tab-avatar" class="tab-pane hidden space-y-4">
+            <div class="flex items-center gap-4 p-3.5 rounded-2xl bg-white/[0.04] border border-white/10">
+              <div id="avatarPreviewMini" class="w-20 h-20 shrink-0 overflow-hidden rounded-2xl flex items-center justify-center"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-bold text-white">Resmi Blobatar Motoru <span id="engineBadge" class="text-[10px] font-medium text-teal-300">(yükleniyor)</span></p>
+                <p class="text-[11px] text-slate-400 mt-0.5 truncate" id="blobatarUrlPreview">blobatar.dev/?name=hasanbkaylan&amp;shape=round</p>
+                <button id="btnResetAvatar" type="button" class="mt-2 px-3 py-1 rounded-lg bg-white/10 text-[11px] font-medium text-indigo-200 active:scale-95 transition">hasanbkaylan Varsayılanı</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Avatar İsmi / Seed</label>
+              <input id="inpAvatarName" type="text" value="hasanbkaylan" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-indigo-400" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Şekil (Auto + 10 Silüet)</label>
+                <select id="selAvatarShape" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                  <option value="round">round</option>
+                  <option value="auto">auto (seed)</option>
+                  <option value="organic">organic</option>
+                  <option value="boxy">boxy</option>
+                  <option value="capsule">capsule</option>
+                  <option value="nub">nub</option>
+                  <option value="cloud">cloud</option>
+                  <option value="droplet">droplet</option>
+                  <option value="hexagon">hexagon</option>
+                  <option value="sun">sun</option>
+                  <option value="triangle">triangle</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Arka Plan</label>
+                <select id="selAvatarBg" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                  <option value="none">none (Arkaplansız)</option>
+                  <option value="square">square</option>
+                  <option value="circle">circle</option>
+                  <option value="squircle">squircle</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] text-slate-300 font-medium">Özel Renk Tonu (Hue)</label>
+                <label class="flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <input id="chkAutoHue" type="checkbox" checked class="accent-indigo-500" /> Seed'den Al
+                </label>
+              </div>
+              <input id="rngAvatarHue" type="range" min="0" max="360" step="1" value="185" class="w-full" />
+            </div>
+          </div>
+
+          <!-- TAB 3: KİŞİLİK & MİKROFON -->
+          <div id="tab-persona" class="tab-pane hidden space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Asistan Adı</label>
+                <input id="inpAssistantName" type="text" value="Bubble" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Dil</label>
+                <select id="selLanguage" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                  <option value="tr">Türkçe</option>
+                  <option value="en">English</option>
+                  <option value="auto">Otomatik (Konuşulan Dil)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1.5">Kişilik Şablonu</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-preset="cheerful" class="preset-btn px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-left hover:bg-white/10 transition">Neşeli &amp; Samimi</button>
+                <button type="button" data-preset="smart" class="preset-btn px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-left hover:bg-white/10 transition">Zeki &amp; Pratik</button>
+                <button type="button" data-preset="witty" class="preset-btn px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-left hover:bg-white/10 transition">Esprili Kanka</button>
+                <button type="button" data-preset="calm" class="preset-btn px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-left hover:bg-white/10 transition">Sakin &amp; Bilge</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Özel Sistem Talimatı (14 Blobatar duygusu otomatik eklenir)</label>
+              <textarea id="txtPersona" rows="4" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none resize-none"></textarea>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-semibold text-white">Sessizlikte Otomatik Durdur (VAD)</p>
+                <p class="text-[11px] text-slate-400">Konuşma bittikten 2.8 sn sonra otomatik gönderir</p>
+              </div>
+              <input id="chkAutoVad" type="checkbox" checked class="w-5 h-5 accent-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-white/10 shrink-0">
+          <button id="btnSaveSettings" type="button" class="w-full py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-400 active:scale-[0.99] text-white text-sm font-bold shadow-lg transition">Kaydet ve Uygula</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated ElevenLabs Circular Voice Gallery Sheet -->
+    <div id="voiceGalleryModal" class="fixed inset-0 z-50 hidden">
+      <div id="voiceGalleryBackdrop" class="sheet-backdrop absolute inset-0 bg-black/75 backdrop-blur-md opacity-0"></div>
+      <div id="voiceGalleryPanel" class="sheet-panel absolute bottom-0 inset-x-0 max-h-[88dvh] bg-[#0d1322] border-t border-emerald-400/25 rounded-t-3xl flex flex-col translate-y-full">
+        <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-white/10 shrink-0 gap-2">
+          <div class="min-w-0">
+            <h2 class="text-base font-bold text-white">ElevenLabs Ses Galerisi</h2>
+            <p id="voiceGallerySubtitle" class="text-[11px] text-emerald-300 truncate">Dokun: seçer ve "Merhaba, ben Bubble" ile dener</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnSilentTestVoices" type="button" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 text-indigo-200 text-[11px] font-semibold border border-indigo-400/30 active:scale-95 transition">Gizli Test</button>
+            <button id="btnRefreshVoicesGallery" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold border border-emerald-400/30 active:scale-95 transition">API'den Yenile</button>
+            <button id="btnCloseVoiceGallery" type="button" class="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-slate-300">✕</button>
+          </div>
+        </div>
+
+        <div id="voiceTestProgressBar" class="hidden px-5 py-2 bg-indigo-500/10 border-b border-indigo-400/20 text-[11px] text-indigo-200 flex items-center justify-between shrink-0">
+          <span id="voiceTestProgressText">Gizli "Bubble" testi çalışıyor...</span>
+          <span id="voiceTestProgressPct" class="font-bold">0%</span>
+        </div>
+
+        <div class="px-4 pt-3 pb-2 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/5 shrink-0">
+          <button type="button" data-vfilter="all" class="vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-slate-950 transition">Tümü</button>
+          <button type="button" data-vfilter="tr" class="vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 text-slate-300 border border-white/10 transition">Türkçe</button>
+          <button type="button" data-vfilter="female" class="vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 text-slate-300 border border-white/10 transition">Kadın</button>
+          <button type="button" data-vfilter="male" class="vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 text-slate-300 border border-white/10 transition">Erkek</button>
+          <button id="btnToggleHiddenVoices" type="button" class="hidden shrink-0 ml-auto px-2.5 py-1.5 rounded-full text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-400/25 transition">Gizlenen: 0</button>
+        </div>
+
+        <div id="voiceCirclesGrid" class="flex-1 overflow-y-auto p-5 grid grid-cols-3 sm:grid-cols-4 gap-5 content-start"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. OFFICIAL BLOBATAR (@blobatar/react + motion.css + gaze.css)
+    // =========================================================================
+    const BLOBATAR_EXPRESSIONS = [
+      { id: 'idle', label: 'Normal', desc: 'sakin, dinlenme hali' },
+      { id: 'happy', label: 'Mutlu', desc: 'sevinçli, neşeli, gülümseyen' },
+      { id: 'sad', label: 'Üzgün', desc: 'üzgün, empatik, kırgın' },
+      { id: 'mad', label: 'Kızgın', desc: 'sinirli, sert, öfkeli' },
+      { id: 'surprised', label: 'Şaşkın', desc: 'şaşırmış, heyecanlı, hayret' },
+      { id: 'wink', label: 'Göz Kırp', desc: 'flörtöz, esprili, imalı' },
+      { id: 'sleepy', label: 'Uykulu', desc: 'yorgun, uykulu, sakin' },
+      { id: 'smug', label: 'Kendinden Emin', desc: 'ukala, havalı, kibirli' },
+      { id: 'unsure', label: 'Kararsız', desc: 'emin değil, şüpheli, tereddütlü' },
+      { id: 'scared', label: 'Korkmuş', desc: 'ürkek, endişeli, panik' },
+      { id: 'love', label: 'Sevgi Dolu', desc: 'aşık, hayran, çok tatlı' },
+      { id: 'shy', label: 'Utangaç', desc: 'mahcup, çekingen, kızarmış' },
+      { id: 'sick', label: 'Hasta', desc: 'midesi bulanmış, iğrenmiş, halsiz' },
+      { id: 'thinking', label: 'Düşünüyor', desc: 'düşünme, analiz etme, merak' }
+    ];
+
+    const EXPRESSION_GLOW = {
+      idle: 'rgba(45, 212, 191, 0.24)',
+      happy: 'rgba(250, 204, 21, 0.28)',
+      sad: 'rgba(59, 130, 246, 0.26)',
+      mad: 'rgba(239, 68, 68, 0.34)',
+      surprised: 'rgba(245, 158, 11, 0.30)',
+      wink: 'rgba(236, 72, 153, 0.28)',
+      sleepy: 'rgba(99, 102, 241, 0.16)',
+      smug: 'rgba(168, 85, 247, 0.28)',
+      unsure: 'rgba(148, 163, 184, 0.24)',
+      scared: 'rgba(56, 189, 248, 0.28)',
+      love: 'rgba(244, 63, 94, 0.36)',
+      shy: 'rgba(251, 113, 133, 0.28)',
+      sick: 'rgba(74, 222, 128, 0.28)',
+      thinking: 'rgba(139, 92, 246, 0.34)'
+    };
+
+    const SHAPE_TRAIT_MAP = {
+      round: 0.11,
+      organic: 0.31,
+      boxy: 0.48,
+      capsule: 0.60,
+      nub: 0.70,
+      cloud: 0.79,
+      droplet: 0.86,
+      hexagon: 0.91,
+      sun: 0.95,
+      triangle: 0.99
+    };
+
+    let ReactMod = null;
+    let ReactDOMClient = null;
+    let BlobatarReactComp = null;
+    let useGazeHook = null;
+    let officialBlobatarFn = null;
+    let officialExpressions = null;
+    let mainReactRoot = null;
+    let miniReactRoot = null;
+
+    function createBlobatarReactNode(opts, withGaze = false) {
+      const exprObj = officialExpressions[opts.expression] || officialExpressions.idle;
+      function InnerBlob() {
+        const gazeRes = withGaze && useGazeHook ? useGazeHook({ travel: 3, lookAt: 'pointer' }) : null;
+        const props = {
+          name: opts.name || 'hasanbkaylan',
+          size: opts.size || 240,
+          animate: 'always',
+          expression: exprObj
+        };
+        if (gazeRes && gazeRes.ref) props.ref = gazeRes.ref;
+        if (opts.background && opts.background !== 'none') props.background = opts.background;
+        if (opts.hueOverride != null) props.hue = opts.hueOverride;
+        if (opts.shape && opts.shape !== 'auto' && SHAPE_TRAIT_MAP[opts.shape] != null) {
+          props.traits = { shape: SHAPE_TRAIT_MAP[opts.shape] };
+        }
+        return ReactMod.createElement(BlobatarReactComp, props);
+      }
+      return ReactMod.createElement(InnerBlob);
+    }
+
+    async function loadOfficialBlobatar() {
+      const badge = document.getElementById('engineBadge');
+      try {
+        const [coreMod, exprMod] = await Promise.all([
+          import('https://esm.sh/blobatar@2.7.0'),
+          import('https://esm.sh/blobatar@2.7.0/expression')
+        ]);
+        if (coreMod && typeof coreMod.blobatar === 'function') {
+          officialBlobatarFn = coreMod.blobatar;
+          officialExpressions = exprMod;
+        }
+      } catch (e) {
+        try {
+          const [coreMod, exprMod] = await Promise.all([
+            import('https://cdn.jsdelivr.net/npm/blobatar@2.7.0/+esm'),
+            import('https://cdn.jsdelivr.net/npm/blobatar@2.7.0/expression/+esm')
+          ]);
+          if (coreMod && typeof coreMod.blobatar === 'function') {
+            officialBlobatarFn = coreMod.blobatar;
+            officialExpressions = exprMod;
+          }
+        } catch (err2) {}
+      }
+
+      try {
+        const [reactM, clientM, blobReactM, gazeReactM] = await Promise.all([
+          import('https://esm.sh/react@18.3.1'),
+          import('https://esm.sh/react-dom@18.3.1/client'),
+          import('https://esm.sh/@blobatar/react@2.7.0?deps=react@18.3.1,blobatar@2.7.0'),
+          import('https://esm.sh/@blobatar/react@2.7.0/gaze?deps=react@18.3.1,blobatar@2.7.0')
+        ]);
+        ReactMod = reactM.default || reactM;
+        ReactDOMClient = clientM.default || clientM;
+        BlobatarReactComp = blobReactM.Blobatar;
+        useGazeHook = gazeReactM.useGaze;
+        if (badge) badge.textContent = '(blobatar.dev v2.7 • resmi animasyon)';
+      } catch (err) {
+        if (badge) badge.textContent = officialBlobatarFn ? '(blobatar.dev statik)' : '(yerel motor)';
+      }
+
+      renderMainAvatar(true);
+      updateSettingsPreview();
+      updateSelectedVoiceSummary();
+    }
+
+    function renderFallbackSvg(opts) {
+      const isDefaultHasan = (opts.name || '').trim().toLowerCase() === 'hasanbkaylan' && opts.hueOverride == null;
+      const bodyColor = isDefaultHasan ? '#0f766e' : '#14b8a6';
+      const bgColor = isDefaultHasan ? '#ecfeff' : '#e0f2fe';
+      let bgMarkup = '';
+      if (opts.background === 'square') bgMarkup = `<rect x="0" y="0" width="100" height="100" rx="8" fill="${bgColor}" />`;
+      else if (opts.background === 'squircle') bgMarkup = `<rect x="0" y="0" width="100" height="100" rx="26" fill="${bgColor}" />`;
+      else if (opts.background === 'circle') bgMarkup = `<circle cx="50" cy="50" r="50" fill="${bgColor}" />`;
+      return `<svg viewBox="0 0 100 100" class="w-full h-full" role="img" aria-label="Bubble Blobatar">
+        ${bgMarkup}
+        <path d="M51,18 C70,18 82,30 81,51 C80,71 69,82 49,82 C30,82 18,70 19,50 C20,30 32,18 51,18 Z" fill="${bodyColor}" />
+        <rect x="42" y="42" width="6.5" height="11" rx="3.25" fill="#090d16" />
+        <rect x="60" y="40.5" width="7" height="13" rx="3.5" fill="#090d16" />
+      </svg>`;
+    }
+
+    function renderStaticBlobatarHtml(opts) {
+      if (officialBlobatarFn && officialExpressions) {
+        try {
+          const exprObj = officialExpressions[opts.expression] || officialExpressions.idle;
+          const blobOpts = { size: opts.size || 64, expression: exprObj };
+          if (opts.background && opts.background !== 'none') blobOpts.background = opts.background;
+          if (opts.hueOverride != null) blobOpts.hue = opts.hueOverride;
+          if (opts.shape && opts.shape !== 'auto' && SHAPE_TRAIT_MAP[opts.shape] != null) {
+            blobOpts.traits = { shape: SHAPE_TRAIT_MAP[opts.shape] };
+          }
+          return officialBlobatarFn(opts.name || 'Bubble', blobOpts);
+        } catch (e) {}
+      }
+      return renderFallbackSvg(opts);
+    }
+
+    let lastRenderSig = '';
+    function renderMainAvatar(force = false) {
+      const sig = `${state.avatarName}|${state.avatarShape}|${state.avatarBg}|${state.expression}|${state.autoHue ? 'a' : state.avatarHue}|${Boolean(BlobatarReactComp)}|${Boolean(officialBlobatarFn)}`;
+      if (!force && sig === lastRenderSig) return;
+      lastRenderSig = sig;
+
+      const opts = {
+        name: state.avatarName,
+        shape: state.avatarShape,
+        background: state.avatarBg,
+        expression: state.expression,
+        hueOverride: state.autoHue ? null : Number(state.avatarHue),
+        size: 240
+      };
+
+      if (ReactMod && ReactDOMClient && BlobatarReactComp && officialExpressions) {
+        if (!mainReactRoot) {
+          el.blobatarMount.innerHTML = '';
+          mainReactRoot = ReactDOMClient.createRoot(el.blobatarMount);
+        }
+        mainReactRoot.render(createBlobatarReactNode(opts, true));
+      } else {
+        el.blobatarMount.innerHTML = renderStaticBlobatarHtml(opts);
+      }
+
+      el.emotionBadge.textContent = state.expression;
+      document.documentElement.style.setProperty('--bg-glow', EXPRESSION_GLOW[state.expression] || EXPRESSION_GLOW.idle);
+    }
+
+    // =========================================================================
+    // 2. CURATED ELEVENLABS VOICES + GROQ MODELS
+    // =========================================================================
+    const DEFAULT_GROQ_MODELS = [
+      { id: 'llama-3.3-70b-versatile', name: 'llama-3.3-70b-versatile' },
+      { id: 'llama-3.1-8b-instant', name: 'llama-3.1-8b-instant' },
+      { id: 'openai/gpt-oss-120b', name: 'openai/gpt-oss-120b' },
+      { id: 'openai/gpt-oss-20b', name: 'openai/gpt-oss-20b' }
+    ];
+
+    const DEFAULT_ELEVEN_VOICES = [
+      { voice_id: 'KbaseEXyT9EE0CQLEfbB', name: 'Belma', subtitle: 'Türkçe • Neşeli', gender: 'female', lang: 'tr' },
+      { voice_id: 'ZK5xkctF4yGYZxzqEfRg', name: 'Zeynep Ece', subtitle: 'Türkçe • Doğal', gender: 'female', lang: 'tr' },
+      { voice_id: 'JBFqnCBsd6RMkjVDRZzb', name: 'George', subtitle: 'British • Sıcak', gender: 'male', lang: 'en', preview_url: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/JBFqnCBsd6RMkjVDRZzb/e6206d1a-0721-4787-aafb-06a6e705cac5.mp3' },
+      { voice_id: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel', subtitle: 'American • İfadeli', gender: 'female', lang: 'en', preview_url: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/9BWtsMINqrJLrRacOk9x/405766b8-1f4e-4d3c-aba1-6f25333823ec.mp3' },
+      { voice_id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', subtitle: 'American • Oyuncu', gender: 'female', lang: 'en', preview_url: 'https://storage.googleapis.com/eleven-public-prod/premade/voices/cgSgspJ2msm6clMCkdW9/56a97bf8-b69b-448f-846c-c3a11683d45a.mp3' },
+      { voice_id: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah', subtitle: 'American • Yumuşak', gender: 'female', lang: 'en' },
+      { voice_id: 'FGY2WhTYpPnrIDTdsKH5', name: 'Laura', subtitle: 'American • Enerjik', gender: 'female', lang: 'en' },
+      { voice_id: 'IKne3meq5aSn9XLyUdCD', name: 'Charlie', subtitle: 'Australian • Samimi', gender: 'male', lang: 'en' },
+      { voice_id: 'cjVigY5qzO86Huf0OWal', name: 'Eric', subtitle: 'American • Dostane', gender: 'male', lang: 'en' },
+      { voice_id: 'nPczCjzI2devNBz1zQrb', name: 'Brian', subtitle: 'American • Derin', gender: 'male', lang: 'en' },
+      { voice_id: 'N2lVS1w4EtoT3dr4eOWO', name: 'Callum', subtitle: 'Transatlantic • Net', gender: 'male', lang: 'en' },
+      { voice_id: 'SAz9YHcvj6GT2YYXdXww', name: 'River', subtitle: 'American • Sakin', gender: 'female', lang: 'en' },
+      { voice_id: 'Xb7hH8MSUJpSbSDYk0k2', name: 'Alice', subtitle: 'British • Berrak', gender: 'female', lang: 'en' },
+      { voice_id: 'XrExE9yKIg1WjnnlVkGX', name: 'Matilda', subtitle: 'American • Sıcak', gender: 'female', lang: 'en' },
+      { voice_id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', subtitle: 'American • Dinamik', gender: 'male', lang: 'en' },
+      { voice_id: 'bIHbv24MWmeRgasZH58o', name: 'Will', subtitle: 'American • Akıcı', gender: 'male', lang: 'en' },
+      { voice_id: 'pFZP5JQG7iQjIQuC4Bku', name: 'Lily', subtitle: 'British • Zarif', gender: 'female', lang: 'en' },
+      { voice_id: 'onwK4e9ZLuTAKqWW03F9', name: 'Daniel', subtitle: 'British • Tok', gender: 'male', lang: 'en' },
+      { voice_id: 'pqHfZKP75CvOlQylNhV4', name: 'Bill', subtitle: 'American • Güçlü', gender: 'male', lang: 'en' },
+      { voice_id: 'iP95p4xoKVk53GoZ742B', name: 'Chris', subtitle: 'American • Gündelik', gender: 'male', lang: 'en' }
+    ];
+
+    const PERSONA_PRESETS = {
+      cheerful: 'Sen Bubble adında çok tatlı, neşeli ve samimi bir sesli asistansın. Kısa, doğal ve konuşma diline uygun cevaplar ver.',
+      smart: 'Sen Bubble adında zeki, pratik ve çözüm odaklı bir sesli asistansın. Net, öz ve doğrudan yardımcı ol.',
+      witty: 'Sen Bubble adında esprili, hafif alaycı ama çok sevimli bir kanka gibisin. Kısa ve eğlenceli yanıtlar ver.',
+      calm: 'Sen Bubble adında sakin, bilge ve huzur veren bir asistansın. Empatik, yumuşak ve anlaşılır konuş.'
+    };
+
+    // =========================================================================
+    // 3. PERSISTENT STATE & STORAGE (NEVER FORGETS API KEYS)
+    // =========================================================================
+    const STORAGE_KEY = 'bubble_blobatar_state_v5';
+
+    const state = {
+      groqKey: '',
+      groqModel: 'llama-3.3-70b-versatile',
+      groqModels: [...DEFAULT_GROQ_MODELS],
+      sttEngine: 'whisper-large-v3-turbo',
+      elevenKey: '',
+      elevenModel: 'eleven_flash_v2_5',
+      elevenVoice: 'KbaseEXyT9EE0CQLEfbB',
+      stability: 0.5,
+      similarity: 0.75,
+      style: 0.35,
+      speed: 1.0,
+      voices: [...DEFAULT_ELEVEN_VOICES],
+      voiceHealth: {}, // { [keySignature]: { [voiceId]: 'ok' | 'fail' } }
+      showHiddenVoices: false,
+      avatarName: 'hasanbkaylan',
+      avatarShape: 'round',
+      avatarBg: 'none',
+      autoHue: true,
+      avatarHue: 185,
+      assistantName: 'Bubble',
+      language: 'tr',
+      persona: PERSONA_PRESETS.cheerful,
+      autoVad: true,
+      handsFree: false,
+      status: 'idle',
+      expression: 'idle',
+      voiceFilter: 'all',
+      previewingVoiceId: null,
+      isSilentTesting: false,
+      messages: [],
+      audioUrl: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY)
+          || localStorage.getItem('bubble_blobatar_state_v4')
+          || localStorage.getItem('bubble_blobatar_state_v3')
+          || localStorage.getItem('bubble_blobatar_state_v1');
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        Object.assign(state, parsed);
+        if (!Array.isArray(state.voices) || state.voices.length === 0) state.voices = [...DEFAULT_ELEVEN_VOICES];
+        if (!Array.isArray(state.groqModels) || state.groqModels.length === 0) state.groqModels = [...DEFAULT_GROQ_MODELS];
+        if (!state.voiceHealth || typeof state.voiceHealth !== 'object') state.voiceHealth = {};
+        if (!state.avatarBg) state.avatarBg = 'none';
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        const { status, previewingVoiceId, isSilentTesting, messages, audioUrl, ...persisted } = state;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      } catch (e) {}
+    }
+
+    function getElevenKeySig() {
+      const k = (el.inpElevenKey?.value || state.elevenKey || '').trim();
+      if (!k) return '';
+      return `${k.slice(0, 6)}_${k.length}_${state.elevenModel}`;
+    }
+
+    // =========================================================================
+    // 4. DOM REFERENCES & AUDIO KEEP-ALIVE
+    // =========================================================================
+    const el = {
+      headerBrandName: document.getElementById('headerBrandName'),
+      emotionBadge: document.getElementById('emotionBadge'),
+      statusText: document.getElementById('statusText'),
+      apiAlertBanner: document.getElementById('apiAlertBanner'),
+      avatarStage: document.getElementById('avatarStage'),
+      blobatarMount: document.getElementById('blobatarMount'),
+      speakAura: document.getElementById('speakAura'),
+      waveBars: document.getElementById('waveBars'),
+      userHeardPreview: document.getElementById('userHeardPreview'),
+      liveCaptionText: document.getElementById('liveCaptionText'),
+      textInputBar: document.getElementById('textInputBar'),
+      textChatForm: document.getElementById('textChatForm'),
+      textChatInput: document.getElementById('textChatInput'),
+      btnHandsFree: document.getElementById('btnHandsFree'),
+      handsFreeIconWrap: document.getElementById('handsFreeIconWrap'),
+      handsFreeLabel: document.getElementById('handsFreeLabel'),
+      btnMic: document.getElementById('btnMic'),
+      micIcon: document.getElementById('micIcon'),
+      stopIcon: document.getElementById('stopIcon'),
+      btnToggleKeyboard: document.getElementById('btnToggleKeyboard'),
+      keyboardIconWrap: document.getElementById('keyboardIconWrap'),
+      toast: document.getElementById('toast'),
+      btnToggleHistory: document.getElementById('btnToggleHistory'),
+      msgCountBadge: document.getElementById('msgCountBadge'),
+      historyDrawer: document.getElementById('historyDrawer'),
+      historyBackdrop: document.getElementById('historyBackdrop'),
+      historyPanel: document.getElementById('historyPanel'),
+      historyList: document.getElementById('historyList'),
+      btnClearChat: document.getElementById('btnClearChat'),
+      btnCloseHistory: document.getElementById('btnCloseHistory'),
+      btnOpenSettings: document.getElementById('btnOpenSettings'),
+      settingsModal: document.getElementById('settingsModal'),
+      settingsBackdrop: document.getElementById('settingsBackdrop'),
+      settingsPanel: document.getElementById('settingsPanel'),
+      btnCloseSettings: document.getElementById('btnCloseSettings'),
+      btnSaveSettings: document.getElementById('btnSaveSettings'),
+      inpGroqKey: document.getElementById('inpGroqKey'),
+      btnToggleGroqVis: document.getElementById('btnToggleGroqVis'),
+      groqSavedBadge: document.getElementById('groqSavedBadge'),
+      selGroqModel: document.getElementById('selGroqModel'),
+      groqModelCount: document.getElementById('groqModelCount'),
+      btnRefreshGroqModels: document.getElementById('btnRefreshGroqModels'),
+      selSttEngine: document.getElementById('selSttEngine'),
+      inpElevenKey: document.getElementById('inpElevenKey'),
+      btnToggleElevenVis: document.getElementById('btnToggleElevenVis'),
+      elevenSavedBadge: document.getElementById('elevenSavedBadge'),
+      selElevenModel: document.getElementById('selElevenModel'),
+      voiceCountLabel: document.getElementById('voiceCountLabel'),
+      btnOpenVoiceGallery: document.getElementById('btnOpenVoiceGallery'),
+      selectedVoiceOrb: document.getElementById('selectedVoiceOrb'),
+      selectedVoiceName: document.getElementById('selectedVoiceName'),
+      voiceGalleryModal: document.getElementById('voiceGalleryModal'),
+      voiceGalleryBackdrop: document.getElementById('voiceGalleryBackdrop'),
+      voiceGalleryPanel: document.getElementById('voiceGalleryPanel'),
+      btnCloseVoiceGallery: document.getElementById('btnCloseVoiceGallery'),
+      btnRefreshVoicesGallery: document.getElementById('btnRefreshVoicesGallery'),
+      btnSilentTestVoices: document.getElementById('btnSilentTestVoices'),
+      voiceTestProgressBar: document.getElementById('voiceTestProgressBar'),
+      voiceTestProgressText: document.getElementById('voiceTestProgressText'),
+      voiceTestProgressPct: document.getElementById('voiceTestProgressPct'),
+      btnToggleHiddenVoices: document.getElementById('btnToggleHiddenVoices'),
+      voiceCirclesGrid: document.getElementById('voiceCirclesGrid'),
+      rngStability: document.getElementById('rngStability'),
+      valStability: document.getElementById('valStability'),
+      rngSimilarity: document.getElementById('rngSimilarity'),
+      valSimilarity: document.getElementById('valSimilarity'),
+      rngStyle: document.getElementById('rngStyle'),
+      valStyle: document.getElementById('valStyle'),
+      rngSpeed: document.getElementById('rngSpeed'),
+      valSpeed: document.getElementById('valSpeed'),
+      avatarPreviewMini: document.getElementById('avatarPreviewMini'),
+      blobatarUrlPreview: document.getElementById('blobatarUrlPreview'),
+      btnResetAvatar: document.getElementById('btnResetAvatar'),
+      inpAvatarName: document.getElementById('inpAvatarName'),
+      selAvatarShape: document.getElementById('selAvatarShape'),
+      selAvatarBg: document.getElementById('selAvatarBg'),
+      chkAutoHue: document.getElementById('chkAutoHue'),
+      rngAvatarHue: document.getElementById('rngAvatarHue'),
+      inpAssistantName: document.getElementById('inpAssistantName'),
+      selLanguage: document.getElementById('selLanguage'),
+      txtPersona: document.getElementById('txtPersona'),
+      chkAutoVad: document.getElementById('chkAutoVad')
+    };
+
+    let persistentAudioCtx = null;
+    function ensureAudioAwake() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!persistentAudioCtx) persistentAudioCtx = new AC();
+        if (persistentAudioCtx.state === 'suspended') persistentAudioCtx.resume().catch(() => {});
+        const buf = persistentAudioCtx.createBuffer(1, Math.floor(persistentAudioCtx.sampleRate * 0.2), persistentAudioCtx.sampleRate);
+        const src = persistentAudioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(persistentAudioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('opacity-0', 'translate-y-[-8px]');
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function setExpression(expr) {
+      const valid = BLOBATAR_EXPRESSIONS.some(e => e.id === expr);
+      state.expression = valid ? expr : 'idle';
+      renderMainAvatar();
+    }
+
+    function setAppStatus(status, label) {
+      state.status = status;
+      el.avatarStage.classList.remove('state-listening', 'state-thinking', 'state-speaking');
+      el.btnMic.classList.remove('from-rose-500', 'to-red-600');
+      el.btnMic.classList.add('from-indigo-500', 'to-violet-600');
+      el.micIcon.classList.remove('hidden');
+      el.stopIcon.classList.add('hidden');
+      el.waveBars.classList.add('opacity-45');
+
+      if (status === 'listening') {
+        el.avatarStage.classList.add('state-listening');
+        el.btnMic.classList.remove('from-indigo-500', 'to-violet-600');
+        el.btnMic.classList.add('from-rose-500', 'to-red-600');
+        el.micIcon.classList.add('hidden');
+        el.stopIcon.classList.remove('hidden');
+        el.waveBars.classList.remove('opacity-45');
+        el.statusText.textContent = label || 'Dinliyorum... (Durdurmak için dokun)';
+      } else if (status === 'thinking') {
+        el.avatarStage.classList.add('state-thinking');
+        el.statusText.textContent = label || 'Düşünüyor...';
+      } else if (status === 'speaking') {
+        el.avatarStage.classList.add('state-speaking');
+        el.waveBars.classList.remove('opacity-45');
+        el.statusText.textContent = label || 'Konuşuyor...';
+      } else {
+        el.statusText.textContent = label || 'Dinlemeye hazır';
+      }
+    }
+
+    function updateWaveBars(level0to1) {
+      const bars = el.waveBars.querySelectorAll('.wave-bar');
+      const weights = [0.45, 0.75, 1.0, 0.65, 1.1, 0.7, 0.9, 0.5];
+      bars.forEach((b, i) => {
+        const h = Math.max(5, Math.min(24, 5 + level0to1 * 22 * weights[i % weights.length]));
+        b.style.height = `${h.toFixed(1)}px`;
+      });
+    }
+
+    // =========================================================================
+    // 5. GROQ DYNAMIC MODELS & WHISPER / ADAPTIVE VAD
+    // =========================================================================
+    async function refreshGroqModels(silent = false) {
+      const key = (el.inpGroqKey.value || state.groqKey).trim();
+      if (!key) { if (!silent) showToast('Önce Groq API anahtarını gir.'); return; }
+      el.btnRefreshGroqModels.textContent = 'Yükleniyor...';
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { Authorization: `Bearer ${key}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rawList = Array.isArray(data.data) ? data.data : [];
+        const chatModels = rawList
+          .filter(m => {
+            const id = (m.id || '').toLowerCase();
+            return id && !id.includes('whisper') && !id.includes('guard') && !id.includes('orpheus') && !id.includes('playai') && !id.includes('tts');
+          })
+          .map(m => ({ id: m.id, name: m.id }))
+          .sort((a, b) => a.id.localeCompare(b.id));
+
+        if (chatModels.length > 0) {
+          state.groqModels = chatModels;
+          populateGroqModels();
+          saveState();
+          if (!silent) showToast(`${chatModels.length} aktif Groq sohbet modeli yüklendi!`);
+        }
+      } catch (err) {
+        if (!silent) showToast('Groq modelleri alınamadı: ' + err.message);
+      } finally {
+        el.btnRefreshGroqModels.textContent = "API'den Çek";
+      }
+    }
+
+    function populateGroqModels() {
+      el.selGroqModel.innerHTML = state.groqModels.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      if (state.groqModels.some(m => m.id === state.groqModel)) el.selGroqModel.value = state.groqModel;
+      else if (state.groqModels[0]) {
+        state.groqModel = state.groqModels[0].id;
+        el.selGroqModel.value = state.groqModel;
+      }
+      el.groqModelCount.textContent = state.groqModels.length;
+    }
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let micStream = null;
+    let vadContext = null;
+    let vadRaf = null;
+    let speechRec = null;
+    let currentAudio = null;
+    let previewAudio = null;
+    let speakAnimRaf = null;
+    let stopTailTimer = null;
+    let speechKeepAliveTimer = null;
+
+    function stopAllAudioPlayback() {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if (previewAudio) { previewAudio.pause(); previewAudio = null; }
+      if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
+      clearInterval(speechKeepAliveTimer);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      window._activeUtter = null;
+      cancelAnimationFrame(speakAnimRaf);
+      state.previewingVoiceId = null;
+    }
+
+    async function startListening() {
+      ensureAudioAwake();
+      stopAllAudioPlayback();
+      clearTimeout(stopTailTimer);
+
+      if (state.sttEngine === 'webspeech') { startWebSpeech(); return; }
+      if (!state.groqKey) {
+        showToast('Önce Ayarlar’dan Groq API anahtarını gir.');
+        openSettings();
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        recordedChunks = [];
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+
+        mediaRecorder = mimeType ? new MediaRecorder(micStream, { mimeType }) : new MediaRecorder(micStream);
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          cleanupMic();
+          const blob = new Blob(recordedChunks, { type: mimeType || 'audio/webm' });
+          if (blob.size < 1600) { setAppStatus('idle'); return; }
+          await transcribeWithGroq(blob);
+        };
+
+        mediaRecorder.start(250);
+        setAppStatus('listening', 'Dinliyorum... (Durdurmak için dokun)');
+        setExpression('surprised');
+        setTimeout(() => { if (state.status === 'listening') setExpression('idle'); }, 350);
+
+        vadContext = new (window.AudioContext || window.webkitAudioContext)();
+        if (vadContext.state === 'suspended') await vadContext.resume();
+        const src = vadContext.createMediaStreamSource(micStream);
+        const analyser = vadContext.createAnalyser();
+        analyser.fftSize = 1024;
+        src.connect(analyser);
+        const timeData = new Uint8Array(analyser.fftSize);
+
+        let noiseFloor = 0.015;
+        let calSamples = 0;
+        let speechDetected = false;
+        let silenceStart = null;
+        const startTs = performance.now();
+
+        const tickVad = () => {
+          if (state.status !== 'listening') return;
+          analyser.getByteTimeDomainData(timeData);
+          let sumSq = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const v = (timeData[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / timeData.length);
+
+          if (calSamples < 14) {
+            noiseFloor = (noiseFloor * calSamples + rms) / (calSamples + 1);
+            calSamples++;
+          }
+
+          const threshold = Math.max(0.020, noiseFloor * 2.1);
+          updateWaveBars(Math.min(1, rms * 8));
+
+          if (rms > threshold) {
+            speechDetected = true;
+            silenceStart = null;
+          } else if (state.autoVad && speechDetected) {
+            if (!silenceStart) silenceStart = performance.now();
+            else if (performance.now() - silenceStart > 2800) {
+              stopTailTimer = setTimeout(() => {
+                if (state.status === 'listening') stopListening();
+              }, 450);
+              return;
+            }
+          } else if (state.autoVad && !speechDetected && performance.now() - startTs > 11000) {
+            stopListening();
+            return;
+          }
+          vadRaf = requestAnimationFrame(tickVad);
+        };
+        vadRaf = requestAnimationFrame(tickVad);
+      } catch (err) {
+        cleanupMic();
+        setAppStatus('idle');
+        showToast('Mikrofon izni alınamadı.');
+      }
+    }
+
+    function cleanupMic() {
+      cancelAnimationFrame(vadRaf);
+      clearTimeout(stopTailTimer);
+      if (vadContext) { vadContext.close().catch(() => {}); vadContext = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      updateWaveBars(0.1);
+    }
+
+    function stopListening() {
+      if (speechRec) { try { speechRec.stop(); } catch (e) {} speechRec = null; }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      else { cleanupMic(); setAppStatus('idle'); }
+    }
+
+    function startWebSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Tarayıcı Web Speech desteklemiyor, Groq Whisper seçin.'); return; }
+      speechRec = new SR();
+      speechRec.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
+      speechRec.interimResults = true;
+      speechRec.continuous = false;
+
+      let finalTranscript = '';
+      setAppStatus('listening', 'Seni dinliyorum...');
+      speechRec.onresult = e => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript;
+          else interim += e.results[i][0].transcript;
+        }
+        el.userHeardPreview.textContent = `Sen: "${(finalTranscript || interim).trim()}"`;
+        el.userHeardPreview.classList.remove('hidden');
+        updateWaveBars(0.55);
+      };
+      speechRec.onerror = () => { setAppStatus('idle'); showToast('Ses algılanamadı.'); };
+      speechRec.onend = () => {
+        speechRec = null;
+        const text = finalTranscript.trim();
+        if (text) handleUserMessage(text);
+        else setAppStatus('idle');
+      };
+      speechRec.start();
+    }
+
+    async function transcribeWithGroq(blob) {
+      setAppStatus('thinking', 'Ses çözümleniyor...');
+      setExpression('thinking');
+      try {
+        const fd = new FormData();
+        const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
+        fd.append('file', blob, `audio.${ext}`);
+        fd.append('model', state.sttEngine === 'whisper-large-v3' ? 'whisper-large-v3' : 'whisper-large-v3-turbo');
+        fd.append('temperature', '0');
+        if (state.language !== 'auto') fd.append('language', state.language);
+        if (state.language === 'tr') fd.append('prompt', 'Merhaba Bubble, Türkçe günlük sesli sohbet.');
+
+        const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${state.groqKey}` },
+          body: fd
+        });
+        if (!res.ok) throw new Error(`Groq STT ${res.status}`);
+        const data = await res.json();
+        const text = (data.text || '').trim();
+        if (!text) {
+          setAppStatus('idle');
+          setExpression('unsure');
+          showToast('Ses anlaşılamadı, tekrar dene.');
+          return;
+        }
+        await handleUserMessage(text);
+      } catch (err) {
+        setAppStatus('idle');
+        setExpression('sad');
+        showToast('Ses çözümleme hatası: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // 6. GROQ LLM + CONCISE SPOKEN RESPONSES + 14 EXPRESSIONS
+    // =========================================================================
+    function buildSystemPrompt() {
+      const exprList = BLOBATAR_EXPRESSIONS.map(e => `- ${e.id}: ${e.desc}`).join('\n');
+      const langNote = state.language === 'tr'
+        ? 'Kullanıcıyla Türkçe konuş.'
+        : (state.language === 'en' ? 'Respond in English.' : 'Respond in the same language the user speaks.');
+
+      return `${state.persona}
+Adın: ${state.assistantName}. ${langNote}
+
+Senin yüzün bir Blobatar ve şu 14 duygu/ifadeye (expression) sahipsin:
+${exprList}
+
+ZORUNLU FORMAT VE KISITLAMALAR:
+Her yanıtının EN BAŞINA içeriğin duygusuna en uygun ifadeyi [MOOD:duygu_kodu] şeklinde yaz.
+Örnek: [MOOD:happy] Harika bir fikir! Hemen bakalım.
+Örnek: [MOOD:wink] Bunu zaten tahmin etmiştim!
+Kurallar:
+1. Sadece yukarıdaki 14 koddan birini kullan (idle, happy, sad, mad, surprised, wink, sleepy, smug, unsure, scared, love, shy, sick, thinking).
+2. ÇOK KISA KONUŞ: En fazla 1-2 kısa cümle (maksimum 35 kelime) kur. Uzun açıklamalar, madde işaretleri veya markdown (*, #, \`) kesinlikle kullanma.`;
+    }
+
+    function parseMoodAndText(raw) {
+      const match = raw.match(/^\s*\[MOOD:([a-zA-Z]+)\]\s*/i);
+      if (match) return { mood: match[1].toLowerCase(), text: raw.slice(match[0].length).trim() };
+      return { mood: 'happy', text: raw.trim() };
+    }
+
+    async function handleUserMessage(userText) {
+      ensureAudioAwake();
+      if (!state.groqKey) {
+        showToast('Önce Ayarlar’dan Groq API anahtarını gir.');
+        openSettings();
+        return;
+      }
+
+      el.userHeardPreview.textContent = `Sen: "${userText}"`;
+      el.userHeardPreview.classList.remove('hidden');
+
+      state.messages.push({ role: 'user', content: userText, ts: Date.now() });
+      renderHistory();
+
+      setAppStatus('thinking', `${state.assistantName} düşünüyor...`);
+      setExpression('thinking');
+
+      try {
+        const recent = state.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${state.groqKey}`
+          },
+          body: JSON.stringify({
+            model: state.groqModel,
+            temperature: 0.75,
+            max_tokens: 160,
+            messages: [
+              { role: 'system', content: buildSystemPrompt() },
+              ...recent
+            ]
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Groq ${res.status}: ${errText.slice(0, 90)}`);
+        }
+
+        const data = await res.json();
+        const rawReply = data.choices?.[0]?.message?.content || '[MOOD:unsure] Bir sorun oluştu.';
+        const { mood, text } = parseMoodAndText(rawReply);
+
+        state.messages.push({ role: 'assistant', content: text, mood, ts: Date.now() });
+        renderHistory();
+
+        el.liveCaptionText.textContent = text;
+        setExpression(mood);
+        await speakText(text);
+      } catch (err) {
+        setAppStatus('idle');
+        setExpression('sad');
+        el.liveCaptionText.textContent = 'Model veya API hatası oluştu. Ayarlardan başka bir model çekip seçebilirsin.';
+        showToast(err.message);
+      }
+    }
+
+    // =========================================================================
+    // 7. ELEVENLABS & BROWSER TTS (ZERO CUTOFFS)
+    // =========================================================================
+    async function speakText(text) {
+      stopAllAudioPlayback();
+      setAppStatus('speaking', `${state.assistantName} konuşuyor...`);
+      ensureAudioAwake();
+
+      if (!state.elevenKey) {
+        speakWithBrowserFallback(text);
+        return;
+      }
+
+      try {
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(state.elevenVoice)}?output_format=mp3_44100_128&optimize_streaming_latency=0`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'xi-api-key': state.elevenKey
+          },
+          body: JSON.stringify({
+            text,
+            model_id: state.elevenModel,
+            voice_settings: {
+              stability: Number(state.stability),
+              similarity_boost: Number(state.similarity),
+              style: Number(state.style),
+              use_speaker_boost: true,
+              speed: Number(state.speed)
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errBody = await res.text();
+          throw new Error(`ElevenLabs ${res.status}: ${errBody.slice(0, 80)}`);
+        }
+
+        const audioBlob = await res.blob();
+        state.audioUrl = URL.createObjectURL(audioBlob);
+        currentAudio = new Audio(state.audioUrl);
+        currentAudio.preload = 'auto';
+
+        await new Promise(resolve => {
+          const timer = setTimeout(resolve, 600);
+          currentAudio.addEventListener('canplaythrough', () => { clearTimeout(timer); resolve(); }, { once: true });
+          currentAudio.load();
+        });
+        ensureAudioAwake();
+        await new Promise(r => setTimeout(r, 180));
+
+        const animateSpeaking = () => {
+          if (state.status !== 'speaking') return;
+          const energy = 0.25 + Math.abs(Math.sin(performance.now() * 0.013)) * 0.55;
+          el.speakAura.style.transform = `scale(${(1 + energy * 0.18).toFixed(3)})`;
+          updateWaveBars(energy);
+          speakAnimRaf = requestAnimationFrame(animateSpeaking);
+        };
+
+        currentAudio.onplay = () => { speakAnimRaf = requestAnimationFrame(animateSpeaking); };
+        currentAudio.onended = () => finishSpeaking();
+        currentAudio.onerror = () => finishSpeaking();
+
+        currentAudio.currentTime = 0;
+        await currentAudio.play();
+      } catch (err) {
+        showToast('ElevenLabs hatası, tarayıcı sesine geçildi.');
+        speakWithBrowserFallback(text);
+      }
+    }
+
+    function speakWithBrowserFallback(text) {
+      if (!('speechSynthesis' in window)) { finishSpeaking(); return; }
+      window.speechSynthesis.cancel();
+      ensureAudioAwake();
+
+      setTimeout(() => {
+        if (state.status !== 'speaking') return;
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = state.language === 'en' ? 'en-US' : 'tr-TR';
+        window._activeUtter = utter;
+
+        const animateFallback = () => {
+          if (state.status !== 'speaking') return;
+          const e = 0.2 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.5;
+          el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
+          updateWaveBars(e);
+          speakAnimRaf = requestAnimationFrame(animateFallback);
+        };
+        utter.onstart = () => {
+          speakAnimRaf = requestAnimationFrame(animateFallback);
+          speechKeepAliveTimer = setInterval(() => {
+            if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+              window.speechSynthesis.pause();
+              window.speechSynthesis.resume();
+            }
+          }, 8000);
+        };
+        utter.onend = () => finishSpeaking();
+        utter.onerror = () => finishSpeaking();
+        window.speechSynthesis.speak(utter);
+      }, 180);
+    }
+
+    function finishSpeaking() {
+      cancelAnimationFrame(speakAnimRaf);
+      clearInterval(speechKeepAliveTimer);
+      window._activeUtter = null;
+      updateWaveBars(0.1);
+      setAppStatus('idle');
+      if (state.handsFree) {
+        setTimeout(() => {
+          if (state.status === 'idle' && state.handsFree) startListening();
+        }, 450);
+      }
+    }
+
+    // =========================================================================
+    // 8. ELEVENLABS BLOBATAR VOICE GALLERY + "BUBBLE" SILENT HEALTH TEST
+    // =========================================================================
+    function getHealthMap() {
+      const sig = getElevenKeySig();
+      if (!sig) return {};
+      if (!state.voiceHealth[sig]) state.voiceHealth[sig] = {};
+      return state.voiceHealth[sig];
+    }
+
+    async function refreshElevenLabsVoices() {
+      const key = (el.inpElevenKey.value || state.elevenKey).trim();
+      if (!key) { showToast('Önce ElevenLabs API anahtarını gir.'); return; }
+      el.btnRefreshVoicesGallery.textContent = 'Yükleniyor...';
+      try {
+        const res = await fetch('https://api.elevenlabs.io/v1/voices', {
+          headers: { 'xi-api-key': key }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (Array.isArray(data.voices) && data.voices.length > 0) {
+          state.voices = data.voices.map(v => ({
+            voice_id: v.voice_id,
+            name: v.name || 'Ses',
+            subtitle: [v.labels?.language || v.labels?.accent, v.labels?.gender].filter(Boolean).join(' • ') || 'ElevenLabs',
+            gender: (v.labels?.gender || '').toLowerCase(),
+            lang: (v.labels?.language || '').toLowerCase(),
+            preview_url: v.preview_url || null
+          }));
+          updateSelectedVoiceSummary();
+          renderVoiceCircles();
+          saveState();
+          showToast(`${state.voices.length} ElevenLabs sesi yüklendi!`);
+          runSilentBubbleVoiceTest(false);
+        }
+      } catch (err) {
+        showToast('Sesler alınamadı: ' + err.message);
+      } finally {
+        el.btnRefreshVoicesGallery.textContent = "API'den Yenile";
+      }
+    }
+
+    async function runSilentBubbleVoiceTest(forceRetest = false) {
+      const key = (el.inpElevenKey.value || state.elevenKey).trim();
+      if (!key) {
+        if (forceRetest) showToast('Gizli test için önce ElevenLabs API anahtarını gir.');
+        return;
+      }
+      if (state.isSilentTesting) return;
+
+      const sig = getElevenKeySig();
+      if (forceRetest) state.voiceHealth[sig] = {};
+      const health = getHealthMap();
+      const targets = state.voices.filter(v => !health[v.voice_id]);
+      if (targets.length === 0) {
+        if (forceRetest) showToast('Tüm sesler zaten test edildi.');
+        renderVoiceCircles();
+        return;
+      }
+
+      state.isSilentTesting = true;
+      el.btnSilentTestVoices.textContent = 'Test Ediliyor...';
+      el.voiceTestProgressBar.classList.remove('hidden');
+
+      const modelId = el.selElevenModel.value || state.elevenModel;
+      let done = 0;
+      let rateLimited = false;
+      const total = targets.length;
+
+      const testOne = async voice => {
+        if (rateLimited) return;
+        try {
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.voice_id)}?output_format=mp3_44100_128`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
+            body: JSON.stringify({ text: 'Bubble', model_id: modelId })
+          });
+          if (res.ok) {
+            health[voice.voice_id] = 'ok';
+          } else if (res.status === 429) {
+            rateLimited = true;
+          } else {
+            health[voice.voice_id] = 'fail';
+          }
+        } catch (e) {
+          health[voice.voice_id] = 'fail';
+        } finally {
+          done++;
+          const pct = Math.round((done / total) * 100);
+          el.voiceTestProgressText.textContent = `Gizli "Bubble" testi: ${done}/${total} kontrol ediliyor...`;
+          el.voiceTestProgressPct.textContent = `${pct}%`;
+        }
+      };
+
+      const batchSize = 3;
+      for (let i = 0; i < targets.length; i += batchSize) {
+        if (rateLimited) break;
+        await Promise.all(targets.slice(i, i + batchSize).map(testOne));
+        renderVoiceCircles();
+      }
+
+      state.isSilentTesting = false;
+      el.btnSilentTestVoices.textContent = 'Gizli Test';
+      el.voiceTestProgressBar.classList.add('hidden');
+      saveState();
+
+      // If currently selected voice failed, auto-pick first working voice
+      if (health[state.elevenVoice] === 'fail') {
+        const firstOk = state.voices.find(v => health[v.voice_id] !== 'fail');
+        if (firstOk) {
+          state.elevenVoice = firstOk.voice_id;
+          saveState();
+          updateSelectedVoiceSummary();
+        }
+      }
+
+      const hiddenCount = state.voices.filter(v => health[v.voice_id] === 'fail').length;
+      renderVoiceCircles();
+      if (rateLimited) showToast('Hız sınırına ulaşıldı, kalan sesler daha sonra test edilebilir.');
+      else showToast(`Test bitti! ${hiddenCount} çalışmayan ses gizlendi.`);
+    }
+
+    function updateSelectedVoiceSummary() {
+      const v = state.voices.find(x => x.voice_id === state.elevenVoice) || state.voices[0];
+      if (v) {
+        el.selectedVoiceName.textContent = `${v.name}${v.subtitle ? ` (${v.subtitle})` : ''}`;
+        el.selectedVoiceOrb.innerHTML = renderStaticBlobatarHtml({
+          name: v.name,
+          background: 'none',
+          expression: 'happy',
+          size: 40
+        });
+      }
+      const health = getHealthMap();
+      const activeCount = state.voices.filter(x => health[x.voice_id] !== 'fail').length;
+      el.voiceCountLabel.textContent = activeCount;
+    }
+
+    async function playVoiceTestPreview(voice) {
+      stopAllAudioPlayback();
+      ensureAudioAwake();
+      state.previewingVoiceId = voice.voice_id;
+      renderVoiceCircles();
+
+      const key = (el.inpElevenKey.value || state.elevenKey).trim();
+      const health = getHealthMap();
+
+      if (key) {
+        try {
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.voice_id)}?output_format=mp3_44100_128&optimize_streaming_latency=0`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
+            body: JSON.stringify({
+              text: 'Merhaba, ben Bubble.',
+              model_id: el.selElevenModel.value || state.elevenModel,
+              voice_settings: {
+                stability: Number(state.stability),
+                similarity_boost: Number(state.similarity),
+                style: Number(state.style),
+                use_speaker_boost: true,
+                speed: Number(state.speed)
+              }
+            })
+          });
+          if (res.ok) {
+            health[voice.voice_id] = 'ok';
+            saveState();
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            previewAudio = new Audio(url);
+            previewAudio.preload = 'auto';
+            previewAudio.onended = () => { URL.revokeObjectURL(url); state.previewingVoiceId = null; renderVoiceCircles(); };
+            previewAudio.onerror = () => { URL.revokeObjectURL(url); state.previewingVoiceId = null; renderVoiceCircles(); };
+            await new Promise(r => setTimeout(r, 120));
+            await previewAudio.play();
+            return;
+          } else {
+            health[voice.voice_id] = 'fail';
+            saveState();
+            state.previewingVoiceId = null;
+            renderVoiceCircles();
+            updateSelectedVoiceSummary();
+            showToast(`${voice.name} bu API/modelde çalışmıyor (HTTP ${res.status}), gizlendi.`);
+            return;
+          }
+        } catch (e) {
+          showToast('Önizleme bağlantı hatası.');
+        }
+      }
+
+      if (voice.preview_url) {
+        try {
+          previewAudio = new Audio(voice.preview_url);
+          previewAudio.onended = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
+          previewAudio.onerror = () => { state.previewingVoiceId = null; renderVoiceCircles(); };
+          await previewAudio.play();
+          return;
+        } catch (e) {}
+      }
+
+      showToast(`${voice.name} seçildi! "Merhaba, ben Bubble" testi için ElevenLabs anahtarı gir.`);
+      state.previewingVoiceId = null;
+      renderVoiceCircles();
+    }
+
+    function renderVoiceCircles() {
+      const health = getHealthMap();
+      const hiddenCount = state.voices.filter(v => health[v.voice_id] === 'fail').length;
+      el.btnToggleHiddenVoices.classList.toggle('hidden', hiddenCount === 0);
+      el.btnToggleHiddenVoices.textContent = state.showHiddenVoices
+        ? `Gizlenenleri Sakla (${hiddenCount})`
+        : `Gizlenen: ${hiddenCount}`;
+
+      const filtered = state.voices.filter(v => {
+        if (!state.showHiddenVoices && health[v.voice_id] === 'fail') return false;
+        if (state.voiceFilter === 'tr') return (v.lang || '').includes('tr') || (v.subtitle || '').toLowerCase().includes('türk');
+        if (state.voiceFilter === 'female') return v.gender === 'female';
+        if (state.voiceFilter === 'male') return v.gender === 'male';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        el.voiceCirclesGrid.innerHTML = '<p class="col-span-full text-center text-xs text-slate-400 py-8">Bu filtrede çalışan ses bulunamadı.</p>';
+        return;
+      }
+
+      el.voiceCirclesGrid.innerHTML = filtered.map(v => {
+        const isSelected = v.voice_id === state.elevenVoice;
+        const isPlaying = v.voice_id === state.previewingVoiceId;
+        const isBroken = health[v.voice_id] === 'fail';
+        const isOk = health[v.voice_id] === 'ok';
+        const blobHtml = renderStaticBlobatarHtml({
+          name: v.name,
+          background: 'none',
+          expression: isPlaying ? 'happy' : (isBroken ? 'sick' : (isSelected ? 'love' : 'idle')),
+          size: 64
+        });
+        return `
+          <button type="button" data-vid="${v.voice_id}" class="voice-circle-btn flex flex-col items-center gap-2 group active:scale-95 transition ${isBroken ? 'opacity-45' : ''}">
+            <div class="relative w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full bg-white/[0.06] border border-white/10 p-1.5 flex items-center justify-center shadow-lg transition-all ${
+              isSelected ? 'ring-4 ring-emerald-400 ring-offset-2 ring-offset-[#0d1322] scale-105' : 'hover:bg-white/[0.11]'
+            }">
+              <div class="voice-blobatar-wrap w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                ${blobHtml}
+              </div>
+              ${isPlaying ? '<span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-indigo-500 text-white text-[10px] font-bold flex items-center justify-center shadow animate-pulse">▶</span>' : ''}
+              ${isSelected && !isPlaying ? '<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-400 text-slate-950 text-xs font-bold flex items-center justify-center shadow">✓</span>' : ''}
+              ${isOk && !isSelected && !isPlaying ? '<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#0d1322]"></span>' : ''}
+            </div>
+            <div class="text-center w-full">
+              <p class="text-[11px] font-bold ${isSelected ? 'text-emerald-300' : 'text-white'} truncate">${v.name}</p>
+              <p class="text-[9px] text-slate-400 truncate">${isBroken ? 'Çalışmıyor' : (v.subtitle || 'ElevenLabs')}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. UI RENDERERS & EVENTS
+    // =========================================================================
+    function renderHistory() {
+      const count = state.messages.length;
+      el.msgCountBadge.textContent = count;
+      el.msgCountBadge.classList.toggle('hidden', count === 0);
+      if (count === 0) {
+        el.historyList.innerHTML = '<p class="text-center text-xs text-slate-400 py-10">Henüz konuşma yok. Mikrofona dokunup başla!</p>';
+        return;
+      }
+      el.historyList.innerHTML = state.messages.map(m => {
+        const isUser = m.role === 'user';
+        return `<div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+            isUser ? 'bg-indigo-500 text-white rounded-br-md' : 'bg-white/10 text-slate-100 border border-white/10 rounded-bl-md'
+          }">
+            ${!isUser && m.mood ? `<span class="inline-block mb-1 px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 text-[10px] font-semibold uppercase">${m.mood}</span><br/>` : ''}
+            <span>${m.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+          </div>
+        </div>`;
+      }).join('');
+      el.historyList.scrollTop = el.historyList.scrollHeight;
+    }
+
+    function updateSettingsPreview() {
+      const name = el.inpAvatarName.value.trim() || 'hasanbkaylan';
+      const shape = el.selAvatarShape.value;
+      const bg = el.selAvatarBg.value;
+      const hue = el.chkAutoHue.checked ? null : Number(el.rngAvatarHue.value);
+      const opts = { name, shape, background: bg, expression: 'happy', hueOverride: hue, size: 80 };
+
+      if (ReactMod && ReactDOMClient && BlobatarReactComp && officialExpressions) {
+        if (!miniReactRoot) {
+          el.avatarPreviewMini.innerHTML = '';
+          miniReactRoot = ReactDOMClient.createRoot(el.avatarPreviewMini);
+        }
+        miniReactRoot.render(createBlobatarReactNode(opts, false));
+      } else {
+        el.avatarPreviewMini.innerHTML = renderStaticBlobatarHtml(opts);
+      }
+
+      el.blobatarUrlPreview.textContent = `blobatar.dev/?name=${encodeURIComponent(name)}&shape=${shape}${bg !== 'none' ? `&background=${bg}` : ''}`;
+      el.rngAvatarHue.disabled = el.chkAutoHue.checked;
+      el.rngAvatarHue.style.opacity = el.chkAutoHue.checked ? '0.4' : '1';
+    }
+
+    function updateKeyBadges() {
+      el.groqSavedBadge.classList.toggle('hidden', !state.groqKey);
+      el.elevenSavedBadge.classList.toggle('hidden', !state.elevenKey);
+      el.apiAlertBanner.classList.toggle('hidden', Boolean(state.groqKey));
+    }
+
+    function openSheet(modal, backdrop, panel) {
+      modal.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-y-full');
+      });
+    }
+
+    function closeSheet(modal, backdrop, panel) {
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-y-full');
+      setTimeout(() => modal.classList.add('hidden'), 280);
+    }
+
+    function openSettings() {
+      el.inpGroqKey.value = state.groqKey;
+      populateGroqModels();
+      el.selSttEngine.value = state.sttEngine;
+      el.inpElevenKey.value = state.elevenKey;
+      el.selElevenModel.value = state.elevenModel;
+      updateKeyBadges();
+      updateSelectedVoiceSummary();
+      el.rngStability.value = state.stability; el.valStability.textContent = Number(state.stability).toFixed(2);
+      el.rngSimilarity.value = state.similarity; el.valSimilarity.textContent = Number(state.similarity).toFixed(2);
+      el.rngStyle.value = state.style; el.valStyle.textContent = Number(state.style).toFixed(2);
+      el.rngSpeed.value = state.speed; el.valSpeed.textContent = Number(state.speed).toFixed(2);
+      el.inpAvatarName.value = state.avatarName;
+      el.selAvatarShape.value = state.avatarShape;
+      el.selAvatarBg.value = state.avatarBg;
+      el.chkAutoHue.checked = state.autoHue;
+      el.rngAvatarHue.value = state.avatarHue;
+      el.inpAssistantName.value = state.assistantName;
+      el.selLanguage.value = state.language;
+      el.txtPersona.value = state.persona;
+      el.chkAutoVad.checked = state.autoVad;
+
+      updateSettingsPreview();
+      openSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel);
+      if (state.groqKey) refreshGroqModels(true);
+    }
+
+    function syncUiWithState() {
+      el.headerBrandName.textContent = state.assistantName || 'Bubble';
+      updateKeyBadges();
+      el.handsFreeIconWrap.className = state.handsFree
+        ? 'w-12 h-12 rounded-2xl bg-emerald-500/25 border border-emerald-400/50 flex items-center justify-center transition group-active:scale-95'
+        : 'w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95';
+      el.handsFreeLabel.className = state.handsFree ? 'text-[10px] font-semibold text-emerald-300' : 'text-[10px] font-medium text-slate-400';
+      updateSelectedVoiceSummary();
+      renderMainAvatar();
+      renderHistory();
+    }
+
+    function bindEvents() {
+      el.btnMic.addEventListener('click', () => {
+        if (state.status === 'listening') stopListening();
+        else if (state.status === 'speaking') { stopAllAudioPlayback(); startListening(); }
+        else if (state.status === 'idle') startListening();
+      });
+
+      el.btnHandsFree.addEventListener('click', () => {
+        state.handsFree = !state.handsFree;
+        saveState();
+        syncUiWithState();
+        showToast(state.handsFree ? 'Sürekli sohbet modu açık!' : 'Sürekli sohbet modu kapalı.');
+      });
+
+      el.btnToggleKeyboard.addEventListener('click', () => {
+        const hidden = el.textInputBar.classList.toggle('hidden');
+        el.keyboardIconWrap.classList.toggle('bg-indigo-500/25', !hidden);
+        el.keyboardIconWrap.classList.toggle('border-indigo-400/50', !hidden);
+        if (!hidden) el.textChatInput.focus();
+      });
+
+      el.textChatForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const val = el.textChatInput.value.trim();
+        if (!val) return;
+        el.textChatInput.value = '';
+        handleUserMessage(val);
+      });
+
+      el.btnToggleHistory.addEventListener('click', () => openSheet(el.historyDrawer, el.historyBackdrop, el.historyPanel));
+      el.btnCloseHistory.addEventListener('click', () => closeSheet(el.historyDrawer, el.historyBackdrop, el.historyPanel));
+      el.historyBackdrop.addEventListener('click', () => closeSheet(el.historyDrawer, el.historyBackdrop, el.historyPanel));
+      el.btnClearChat.addEventListener('click', () => {
+        state.messages = [];
+        renderHistory();
+        el.userHeardPreview.classList.add('hidden');
+        el.liveCaptionText.textContent = 'Sohbet temizlendi. Yeni bir şey sor!';
+        setExpression('idle');
+        showToast('Sohbet geçmişi temizlendi.');
+      });
+
+      el.btnOpenSettings.addEventListener('click', openSettings);
+      el.apiAlertBanner.addEventListener('click', openSettings);
+      el.btnCloseSettings.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
+      el.settingsBackdrop.addEventListener('click', () => closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel));
+
+      // Auto-save API keys immediately on input so they are never forgotten
+      el.inpGroqKey.addEventListener('input', () => {
+        state.groqKey = el.inpGroqKey.value.trim();
+        saveState();
+        updateKeyBadges();
+      });
+      el.inpGroqKey.addEventListener('change', () => {
+        state.groqKey = el.inpGroqKey.value.trim();
+        saveState();
+        updateKeyBadges();
+        if (state.groqKey.startsWith('gsk_')) refreshGroqModels(true);
+      });
+
+      el.inpElevenKey.addEventListener('input', () => {
+        state.elevenKey = el.inpElevenKey.value.trim();
+        saveState();
+        updateKeyBadges();
+      });
+      el.inpElevenKey.addEventListener('change', () => {
+        state.elevenKey = el.inpElevenKey.value.trim();
+        saveState();
+        updateKeyBadges();
+      });
+
+      el.btnToggleGroqVis.addEventListener('click', () => {
+        const show = el.inpGroqKey.type === 'password';
+        el.inpGroqKey.type = show ? 'text' : 'password';
+        el.btnToggleGroqVis.textContent = show ? 'Gizle' : 'Göster';
+      });
+      el.btnToggleElevenVis.addEventListener('click', () => {
+        const show = el.inpElevenKey.type === 'password';
+        el.inpElevenKey.type = show ? 'text' : 'password';
+        el.btnToggleElevenVis.textContent = show ? 'Gizle' : 'Göster';
+      });
+
+      document.querySelectorAll('.settings-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.settings-tab').forEach(b => {
+            const active = b.dataset.tab === target;
+            b.className = active
+              ? 'settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition'
+              : 'settings-tab flex-1 py-2 rounded-xl text-xs font-semibold bg-white/5 text-slate-300 transition';
+          });
+          document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+        });
+      });
+
+      // Voice Gallery Modal
+      el.btnOpenVoiceGallery.addEventListener('click', () => {
+        renderVoiceCircles();
+        openSheet(el.voiceGalleryModal, el.voiceGalleryBackdrop, el.voiceGalleryPanel);
+        if ((el.inpElevenKey.value || state.elevenKey).trim()) {
+          runSilentBubbleVoiceTest(false);
+        }
+      });
+      el.btnCloseVoiceGallery.addEventListener('click', () => closeSheet(el.voiceGalleryModal, el.voiceGalleryBackdrop, el.voiceGalleryPanel));
+      el.voiceGalleryBackdrop.addEventListener('click', () => closeSheet(el.voiceGalleryModal, el.voiceGalleryBackdrop, el.voiceGalleryPanel));
+      el.btnRefreshVoicesGallery.addEventListener('click', refreshElevenLabsVoices);
+      el.btnSilentTestVoices.addEventListener('click', () => runSilentBubbleVoiceTest(true));
+      el.btnToggleHiddenVoices.addEventListener('click', () => {
+        state.showHiddenVoices = !state.showHiddenVoices;
+        renderVoiceCircles();
+      });
+
+      document.querySelectorAll('.vfilter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.voiceFilter = btn.dataset.vfilter;
+          document.querySelectorAll('.vfilter-btn').forEach(b => {
+            const active = b.dataset.vfilter === state.voiceFilter;
+            b.className = active
+              ? 'vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-slate-950 transition'
+              : 'vfilter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-white/5 text-slate-300 border border-white/10 transition';
+          });
+          renderVoiceCircles();
+        });
+      });
+
+      el.voiceCirclesGrid.addEventListener('click', e => {
+        const btn = e.target.closest('.voice-circle-btn');
+        if (!btn) return;
+        const vid = btn.dataset.vid;
+        const voice = state.voices.find(v => v.voice_id === vid);
+        if (!voice) return;
+        state.elevenVoice = voice.voice_id;
+        saveState();
+        updateSelectedVoiceSummary();
+        playVoiceTestPreview(voice);
+      });
+
+      el.btnRefreshGroqModels.addEventListener('click', () => refreshGroqModels(false));
+
+      el.rngStability.addEventListener('input', e => { el.valStability.textContent = Number(e.target.value).toFixed(2); });
+      el.rngSimilarity.addEventListener('input', e => { el.valSimilarity.textContent = Number(e.target.value).toFixed(2); });
+      el.rngStyle.addEventListener('input', e => { el.valStyle.textContent = Number(e.target.value).toFixed(2); });
+      el.rngSpeed.addEventListener('input', e => { el.valSpeed.textContent = Number(e.target.value).toFixed(2); });
+
+      [el.inpAvatarName, el.selAvatarShape, el.selAvatarBg, el.chkAutoHue, el.rngAvatarHue].forEach(ctrl => {
+        ctrl.addEventListener('input', updateSettingsPreview);
+        ctrl.addEventListener('change', updateSettingsPreview);
+      });
+
+      el.btnResetAvatar.addEventListener('click', () => {
+        el.inpAvatarName.value = 'hasanbkaylan';
+        el.selAvatarShape.value = 'round';
+        el.selAvatarBg.value = 'none';
+        el.chkAutoHue.checked = true;
+        updateSettingsPreview();
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          el.txtPersona.value = PERSONA_PRESETS[btn.dataset.preset] || PERSONA_PRESETS.cheerful;
+        });
+      });
+
+      el.btnSaveSettings.addEventListener('click', () => {
+        state.groqKey = el.inpGroqKey.value.trim();
+        state.groqModel = el.selGroqModel.value;
+        state.sttEngine = el.selSttEngine.value;
+        state.elevenKey = el.inpElevenKey.value.trim();
+        state.elevenModel = el.selElevenModel.value;
+        state.stability = Number(el.rngStability.value);
+        state.similarity = Number(el.rngSimilarity.value);
+        state.style = Number(el.rngStyle.value);
+        state.speed = Number(el.rngSpeed.value);
+        state.avatarName = el.inpAvatarName.value.trim() || 'hasanbkaylan';
+        state.avatarShape = el.selAvatarShape.value;
+        state.avatarBg = el.selAvatarBg.value;
+        state.autoHue = el.chkAutoHue.checked;
+        state.avatarHue = Number(el.rngAvatarHue.value);
+        state.assistantName = el.inpAssistantName.value.trim() || 'Bubble';
+        state.language = el.selLanguage.value;
+        state.persona = el.txtPersona.value.trim() || PERSONA_PRESETS.cheerful;
+        state.autoVad = el.chkAutoVad.checked;
+
+        saveState();
+        syncUiWithState();
+        closeSheet(el.settingsModal, el.settingsBackdrop, el.settingsPanel);
+        showToast('Ayarlar kaydedildi!');
+      });
+    }
+
+    // Boot
+    loadState();
+    populateGroqModels();
+    bindEvents();
+    syncUiWithState();
+    loadOfficialBlobatar();
+  </script>
+</body>
+</html>
