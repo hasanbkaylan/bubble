@@ -174,6 +174,7 @@
   </style>
 </head>
 <body>
+  <audio id="bubbleAudioPlayer" playsinline preload="auto" class="hidden"></audio>
   <div id="app" class="app-shell">
     <!-- Top Header -->
     <header class="flex items-center justify-between px-4 pt-3 pb-2 z-20 shrink-0">
@@ -371,15 +372,15 @@
               <div id="ttsEngineCards" class="grid grid-cols-2 gap-2">
                 <button type="button" data-tts="elevenlabs" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">ElevenLabs</p>
-                  <p class="text-[10px] text-slate-400">Ultra Doğal • API</p>
+                  <p class="text-[10px] text-slate-400">Ultra Doğal • API Key</p>
                 </button>
-                <button type="button" data-tts="streamelements" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">Polly Neural (Filiz)</p>
-                  <p class="text-[10px] text-slate-400">Ücretsiz • API'siz TR</p>
+                <button type="button" data-tts="puter-openai" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">OpenAI TTS (Puter)</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Doğal TR</p>
                 </button>
-                <button type="button" data-tts="groq-orpheus" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">Groq Orpheus</p>
-                  <p class="text-[10px] text-slate-400">Groq Key • İfadeli EN</p>
+                <button type="button" data-tts="puter-polly" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">AWS Polly (Puter)</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Filiz TR</p>
                 </button>
                 <button type="button" data-tts="browser" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">Tarayıcı / Google</p>
@@ -388,24 +389,23 @@
               </div>
               <div id="extraTtsVoiceRow" class="grid grid-cols-2 gap-2 pt-1">
                 <div>
-                  <label class="block text-[10px] text-slate-400 mb-1">Polly Neural Ses</label>
+                  <label class="block text-[10px] text-slate-400 mb-1">OpenAI (Puter) Ses</label>
+                  <select id="selOpenAiVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
+                    <option value="nova">nova (Sıcak Kadın • TR)</option>
+                    <option value="shimmer">shimmer (Yumuşak Kadın)</option>
+                    <option value="alloy">alloy (Dengeli)</option>
+                    <option value="echo">echo (Erkek)</option>
+                    <option value="onyx">onyx (Tok Erkek)</option>
+                    <option value="fable">fable (Anlatıcı)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">AWS Polly (Puter) Ses</label>
                   <select id="selPollyVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
                     <option value="Filiz">Filiz (Türkçe Kadın)</option>
                     <option value="Joanna">Joanna (EN Kadın)</option>
                     <option value="Matthew">Matthew (EN Erkek)</option>
-                    <option value="Brian">Brian (UK Erkek)</option>
                     <option value="Amy">Amy (UK Kadın)</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-[10px] text-slate-400 mb-1">Groq Orpheus Ses</label>
-                  <select id="selGroqTtsVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
-                    <option value="autumn">autumn (Sıcak Kadın)</option>
-                    <option value="hannah">hannah (Net Kadın)</option>
-                    <option value="diana">diana (İfadeli Kadın)</option>
-                    <option value="troy">troy (Canlı Erkek)</option>
-                    <option value="daniel">daniel (Sakin Erkek)</option>
-                    <option value="austin">austin (Genç Erkek)</option>
                   </select>
                 </div>
               </div>
@@ -938,7 +938,7 @@
       groqModels: [...DEFAULT_GROQ_MODELS],
       ttsEngine: 'elevenlabs',
       pollyVoice: 'Filiz',
-      groqTtsVoice: 'autumn',
+      openAiVoice: 'nova',
       browserVoiceName: '',
       sttEngine: 'hybrid',
       elevenKey: '',
@@ -1109,7 +1109,22 @@
     let speechKeepAliveTimer = null;
     let ttsPlaybackToken = 0;
 
+    // 320ms pure silent WAV to wake Android STREAM_MUSIC speaker cleanly on user gesture
+    const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+    function unlockMediaPlayerOnGesture() {
+      try {
+        const player = document.getElementById('bubbleAudioPlayer');
+        if (player && player.paused) {
+          player.src = SILENT_WAV_URI;
+          player.volume = 0.01;
+          player.play().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
     async function ensureAudioAwake() {
+      unlockMediaPlayerOnGesture();
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
@@ -1128,6 +1143,10 @@
       if (activeBufferSource) {
         try { activeBufferSource.onended = null; activeBufferSource.stop(); } catch (e) {}
         activeBufferSource = null;
+      }
+      const player = document.getElementById('bubbleAudioPlayer');
+      if (player) {
+        try { player.onended = null; player.onerror = null; player.pause(); } catch (e) {}
       }
       if (fallbackAudioEl) {
         try { fallbackAudioEl.pause(); fallbackAudioEl.src = ''; } catch (e) {}
@@ -1164,82 +1183,54 @@
       });
     }
 
-    async function playAudioArrayBufferZeroCutoff(arrayBuffer, onDone) {
+    async function playAudioElementClean(srcOrBlobUrl, revokeOnDone, onDone) {
       let finished = false;
       const finishOnce = () => {
         if (finished) return;
         finished = true;
+        cancelAnimationFrame(speakAnimRaf);
+        if (revokeOnDone) { try { URL.revokeObjectURL(srcOrBlobUrl); } catch (e) {} }
         onDone();
       };
-      let safetyTimer = setTimeout(finishOnce, 35000);
-
-      const ctx = await ensureAudioAwake();
       const myToken = ttsPlaybackToken;
-      if (ctx) {
-        try {
-          const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-          if (myToken !== ttsPlaybackToken) { clearTimeout(safetyTimer); finishOnce(); return; }
+      const player = document.getElementById('bubbleAudioPlayer') || new Audio();
+      player.volume = 1.0;
 
-          // Prepend 360ms digital silence + 15ms fade-in so mobile DAC / Bluetooth wakes cleanly
-          const leadSamples = Math.floor(decoded.sampleRate * 0.36);
-          const tailSamples = Math.floor(decoded.sampleRate * 0.10);
-          const fadeSamples = Math.min(decoded.length, Math.floor(decoded.sampleRate * 0.015));
-          const padded = ctx.createBuffer(
-            decoded.numberOfChannels,
-            leadSamples + decoded.length + tailSamples,
-            decoded.sampleRate
-          );
-          for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
-            const dst = padded.getChannelData(ch);
-            const src = decoded.getChannelData(ch);
-            dst.set(src, leadSamples);
-            for (let i = 0; i < fadeSamples; i++) {
-              dst[leadSamples + i] *= (i / fadeSamples);
-            }
-          }
+      let safetyTimer = setTimeout(finishOnce, 35000);
+      const animateMedia = () => {
+        if (myToken !== ttsPlaybackToken || player.paused || player.ended) return;
+        const e = 0.22 + Math.abs(Math.sin(performance.now() * 0.015)) * 0.48;
+        el.speakAura.style.transform = `scale(${(1 + e * 0.18).toFixed(3)})`;
+        updateWaveBars(e);
+        speakAnimRaf = requestAnimationFrame(animateMedia);
+      };
 
+      player.onloadedmetadata = () => {
+        if (Number.isFinite(player.duration) && player.duration > 0) {
           clearTimeout(safetyTimer);
-          safetyTimer = setTimeout(finishOnce, Math.max(30000, Math.ceil((padded.duration || 20) * 1000) + 6000));
+          safetyTimer = setTimeout(finishOnce, Math.ceil(player.duration * 1000) + 6000);
+        }
+      };
+      player.onended = () => { clearTimeout(safetyTimer); finishOnce(); };
+      player.onerror = () => { clearTimeout(safetyTimer); finishOnce(); };
+      player.src = srcOrBlobUrl;
 
-          const source = ctx.createBufferSource();
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          source.buffer = padded;
-          source.connect(analyser);
-          analyser.connect(ctx.destination);
-          activeBufferSource = source;
-
-          const freqData = new Uint8Array(analyser.frequencyBinCount);
-          const animate = () => {
-            if (myToken !== ttsPlaybackToken || !activeBufferSource) return;
-            analyser.getByteFrequencyData(freqData);
-            let sum = 0;
-            for (let i = 0; i < 16; i++) sum += freqData[i];
-            const energy = Math.min(1, (sum / (16 * 255)) * 1.65);
-            el.speakAura.style.transform = `scale(${(1 + energy * 0.2).toFixed(3)})`;
-            updateWaveBars(Math.max(0.18, energy));
-            speakAnimRaf = requestAnimationFrame(animate);
-          };
-
-          source.onended = () => {
-            clearTimeout(safetyTimer);
-            if (activeBufferSource === source) activeBufferSource = null;
-            cancelAnimationFrame(speakAnimRaf);
-            finishOnce();
-          };
-          source.start(ctx.currentTime + 0.03);
-          speakAnimRaf = requestAnimationFrame(animate);
-          return;
-        } catch (e) {}
+      // Wake speaker briefly on STREAM_MUSIC before starting speech
+      await new Promise(r => setTimeout(r, 120));
+      if (myToken !== ttsPlaybackToken) { clearTimeout(safetyTimer); finishOnce(); return; }
+      try {
+        await player.play();
+        speakAnimRaf = requestAnimationFrame(animateMedia);
+      } catch (e) {
+        clearTimeout(safetyTimer);
+        finishOnce();
       }
+    }
 
+    async function playAudioArrayBufferZeroCutoff(arrayBuffer, onDone) {
       const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
       const url = URL.createObjectURL(blob);
-      fallbackAudioEl = new Audio(url);
-      fallbackAudioEl.onended = () => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); };
-      fallbackAudioEl.onerror = () => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); };
-      await new Promise(r => setTimeout(r, 220));
-      fallbackAudioEl.play().catch(() => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); });
+      return playAudioElementClean(url, true, onDone);
     }
 
     let cachedSynthVoices = [];
@@ -1858,7 +1849,7 @@
         const [usdRes, eurRes, cgRes] = await Promise.all([
           fetch('https://open.er-api.com/v6/latest/USD').then(r => r.json()).catch(() => null),
           fetch('https://open.er-api.com/v6/latest/EUR').then(r => r.json()).catch(() => null),
-          fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd,try').then(r => r.json()).catch(() => null)
+          fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,pax-gold&vs_currencies=usd,try').then(r => r.json()).catch(() => null)
         ]);
         if (usdRes?.rates?.TRY) {
           const val = usdRes.rates.TRY.toFixed(2) + ' ₺';
@@ -1874,6 +1865,12 @@
           const val = `$${Number(cgRes.bitcoin.usd).toLocaleString('en-US')}`;
           rows.push({ label: 'Bitcoin (BTC)', value: val });
           ctx.push(`Bitcoin: ${val} (${Number(cgRes.bitcoin.try).toLocaleString('tr-TR')} TL)`);
+        }
+        if (cgRes?.['pax-gold']?.try) {
+          const gramTry = cgRes['pax-gold'].try / 31.1035;
+          const val = `${gramTry.toFixed(0)} ₺`;
+          rows.push({ label: 'Gram Altın (Spot)', value: val });
+          ctx.push(`Gram Altın: ${val}`);
         }
       } catch (e) {}
       return { rows, contextText: ctx.join(' | ') };
@@ -2003,11 +2000,54 @@
           }
         }).catch(() => {});
 
-      // 6) Turkish Breaking News Feeds (TRT Haber + BBC Türkçe) for gündem/son dakika
+      // 6) Turkish Breaking News + Specialized Free CORS-Open APIs (Earthquake, Space, Science, TV, Wikidata)
       const extraP = [];
       if (/gündem|son dakika|haber|türkiye|bugün ne oldu/i.test(query)) {
         extraP.push(fetchRssMultiProxy('https://www.trthaber.com/sondakika.rss', 'TRT Haber', items, contextLines, 3));
         extraP.push(fetchRssMultiProxy('https://feeds.bbci.co.uk/turkce/rss.xml', 'BBC Türkçe', items, contextLines, 3));
+      }
+      if (/deprem|sarsıntı|fay/i.test(query)) {
+        extraP.push(
+          fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minlatitude=35&maxlatitude=43&minlongitude=25&maxlongitude=46&limit=4&orderby=time')
+            .then(r => r.json()).then(d => {
+              (d?.features || []).forEach(f => {
+                const mag = f.properties?.mag;
+                const place = f.properties?.place || 'Türkiye';
+                const t = f.properties?.time ? new Date(f.properties.time).toLocaleString('tr-TR') : '';
+                if (mag) pushResearchItem(items, contextLines, { title: `M${mag} Deprem • ${place}`, url: f.properties?.url || 'https://earthquake.usgs.gov', source: `USGS • ${t}` }, `[Deprem USGS ${t}]: Büyüklük ${mag}, Yer: ${place}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      if (/uzay|nasa|roket|mars|ay|uydu|spacex/i.test(query)) {
+        extraP.push(
+          fetch(`https://api.spaceflightnewsapi.net/v4/articles/?limit=3&search=${encodeURIComponent(cleanQ)}`)
+            .then(r => r.json()).then(d => {
+              (d?.results || []).forEach(a => {
+                if (a.title) pushResearchItem(items, contextLines, { title: a.title, url: a.url, source: `Spaceflight News • ${a.news_site || ''}` }, `[Uzay Haber]: ${a.title} - ${(a.summary || '').slice(0, 140)}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      if (/dizi|film|sezon|bölüm|oyuncu/i.test(query)) {
+        extraP.push(
+          fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(cleanQ)}`)
+            .then(r => r.json()).then(arr => {
+              (arr || []).slice(0, 2).forEach(x => {
+                if (x.show?.name) pushResearchItem(items, contextLines, { title: x.show.name, url: x.show.url, source: 'TVMaze' }, `[Dizi/TV]: ${x.show.name} (${x.show.premiered || ''}) - ${(x.show.summary || '').replace(/<[^>]+>/g, '').slice(0, 180)}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      if (/bilim|makale|araştırma|fizik|tıp|yapay zeka/i.test(query)) {
+        extraP.push(
+          fetch(`https://api.openalex.org/works?search=${encodeURIComponent(cleanQ)}&per-page=2&sort=publication_date:desc`)
+            .then(r => r.json()).then(d => {
+              (d?.results || []).forEach(w => {
+                if (w.title) pushResearchItem(items, contextLines, { title: w.title, url: w.id, source: `OpenAlex • ${w.publication_year || ''}` }, `[Bilimsel Makale ${w.publication_year || ''}]: ${w.title}`);
+              });
+            }).catch(() => {})
+        );
       }
 
       // 7) HackerNews Algolia (Tech/AI) + OpenAlex (Bilim/Araştırma)
@@ -2038,9 +2078,9 @@
       if (/\b(saat kaç|saati söyle|saat ne|kaç oldu saat)\b/.test(q)) return 'clock';
       if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
-      if (/\b(dolar|euro|btc|bitcoin|ethereum|kur|döviz)\b/.test(q)) return 'finance';
+      if (/\b(dolar|euro|altın|gram altın|btc|bitcoin|ethereum|kur|döviz)\b/.test(q)) return 'finance';
       if (/\b(maç|maçı|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|başakşehir|samsunspor|göztepe|bjk|gs|fb|ts|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona|arsenal|liverpool|chelsea|bayern|psg|inter|kiminle oynuyor)\b/.test(q)) return 'sports';
-      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|kim|bakanı|bakanımız|başkanı|cumhurbaşkanı|nedir|neden|nasıl çalışır|kaç yılında|fiyatı|ne kadar|güncel|kim kazandı|ne oldu|son durum|şu anki)\b/.test(q)) return 'web';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|deprem|uzay|nasa|spacex|dizi|film|bilim|kimdir|kim|bakanı|bakanımız|başkanı|cumhurbaşkanı|nedir|neden|nasıl çalışır|kaç yılında|fiyatı|ne kadar|güncel|kim kazandı|ne oldu|son durum|şu anki)\b/.test(q)) return 'web';
       return 'chat';
     }
 
@@ -2232,6 +2272,7 @@
       cancelAnimationFrame(vadRaf);
       clearTimeout(stopTailTimer);
       if (vadContext) { vadContext.close().catch(() => {}); vadContext = null; }
+      if (persistentAudioCtx) { persistentAudioCtx.close().catch(() => {}); persistentAudioCtx = null; }
       if (micStream) {
         micStream.getTracks().forEach(t => t.stop());
         micStream = null;
@@ -2499,51 +2540,32 @@ Kurallar:
       }
     }
 
-    async function speakWithPollyNeural(text, isFiller) {
-      const voice = state.pollyVoice || 'Filiz';
-      const chunks = text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text];
-      for (const chunk of chunks) {
-        const res = await fetch(`https://api.streamelements.com/kappa/v2/speech?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(chunk)}`);
-        if (!res.ok) throw new Error(`Polly ${res.status}`);
-        const arr = await res.arrayBuffer();
-        await new Promise(resolve => {
-          playAudioArrayBufferZeroCutoff(arr, resolve);
-        });
+    async function speakWithPuter(text, mode, isFiller) {
+      if (typeof puter === 'undefined' || !puter?.ai?.txt2speech) {
+        throw new Error('Puter SDK yüklenemedi');
       }
-      finishSpeaking(isFiller);
-    }
+      const opts = mode === 'puter-openai'
+        ? { provider: 'openai', model: 'gpt-4o-mini-tts', voice: state.openAiVoice || 'nova' }
+        : { provider: 'aws-polly', voice: state.pollyVoice || 'Filiz', engine: 'neural', language: state.pollyVoice === 'Filiz' ? 'tr-TR' : 'en-US' };
 
-    async function speakWithGroqOrpheus(text, isFiller) {
-      if (!state.groqKey) throw new Error('Groq key yok');
-      const parts = text.match(/.{1,190}(\s|$)/g)?.map(s => s.trim()).filter(Boolean) || [text.slice(0, 195)];
-      for (const part of parts) {
-        const res = await fetch('https://api.groq.com/openai/v1/audio/speech', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${state.groqKey}`
-          },
-          body: JSON.stringify({
-            model: 'canopylabs/orpheus-v1-english',
-            voice: state.groqTtsVoice || 'autumn',
-            input: part,
-            response_format: 'wav'
-          })
+      const audioEl = await Promise.race([
+        puter.ai.txt2speech(text, opts),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Puter TTS zaman aşımı')), 10000))
+      ]);
+      if (!audioEl || !audioEl.src) throw new Error('Puter ses döndürmedi');
+      await new Promise(resolve => {
+        playAudioElementClean(audioEl.src, false, () => {
+          finishSpeaking(isFiller);
+          resolve();
         });
-        if (!res.ok) throw new Error(`Groq TTS ${res.status}`);
-        const arr = await res.arrayBuffer();
-        await new Promise(resolve => {
-          playAudioArrayBufferZeroCutoff(arr, resolve);
-        });
-      }
-      finishSpeaking(isFiller);
+      });
     }
 
     async function speakText(text, isFiller = false) {
       stopAllAudioPlayback();
       setAppStatus('speaking', `${state.assistantName} konuşuyor...`);
       await waitForAndroidAudioRouteSettle();
-      await ensureAudioAwake();
+      unlockMediaPlayerOnGesture();
 
       const engine = state.ttsEngine || 'elevenlabs';
 
@@ -2551,28 +2573,18 @@ Kurallar:
         return speakWithBrowserFallback(text, isFiller);
       }
 
-      if (engine === 'streamelements') {
+      if (engine === 'puter-openai' || engine === 'puter-polly') {
         try {
-          return await speakWithPollyNeural(text, isFiller);
+          return await speakWithPuter(text, engine, isFiller);
         } catch (err) {
-          if (!isFiller) showToast('Polly TTS hatası, tarayıcı sesine geçildi.');
+          if (!isFiller) showToast('Puter TTS kullanılamadı, cihaz sesine geçildi.');
           return speakWithBrowserFallback(text, isFiller);
         }
       }
 
-      if (engine === 'groq-orpheus') {
-        try {
-          return await speakWithGroqOrpheus(text, isFiller);
-        } catch (err) {
-          if (!isFiller) showToast('Groq Orpheus hatası, tarayıcı sesine geçildi.');
-          return speakWithBrowserFallback(text, isFiller);
-        }
-      }
-
-      // Default: ElevenLabs -> Polly Neural -> Browser TTS fallback chain
       if (!state.elevenKey) {
         try {
-          return await speakWithPollyNeural(text, isFiller);
+          return await speakWithPuter(text, 'puter-openai', isFiller);
         } catch (e) {
           return speakWithBrowserFallback(text, isFiller);
         }
@@ -3077,9 +3089,9 @@ Kurallar:
       renderTtsCards();
       populateBrowserVoices();
       const selPolly = document.getElementById('selPollyVoice');
-      const selGroqTts = document.getElementById('selGroqTtsVoice');
+      const selOpenAi = document.getElementById('selOpenAiVoice');
       if (selPolly) selPolly.value = state.pollyVoice || 'Filiz';
-      if (selGroqTts) selGroqTts.value = state.groqTtsVoice || 'autumn';
+      if (selOpenAi) selOpenAi.value = state.openAiVoice || 'nova';
       renderSttCards();
       el.rngStability.value = state.stability; el.valStability.textContent = Number(state.stability).toFixed(2);
       el.rngSimilarity.value = state.similarity; el.valSimilarity.textContent = Number(state.similarity).toFixed(2);
@@ -3221,7 +3233,7 @@ Kurallar:
         showToast('Ses motoru değiştirildi!');
       });
       document.getElementById('selPollyVoice')?.addEventListener('change', e => { state.pollyVoice = e.target.value; saveState(); });
-      document.getElementById('selGroqTtsVoice')?.addEventListener('change', e => { state.groqTtsVoice = e.target.value; saveState(); });
+      document.getElementById('selOpenAiVoice')?.addEventListener('change', e => { state.openAiVoice = e.target.value; saveState(); });
       document.getElementById('selBrowserVoice')?.addEventListener('change', e => { state.browserVoiceName = e.target.value; saveState(); });
 
       document.getElementById('sttEngineCards').addEventListener('click', e => {
