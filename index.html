@@ -1084,6 +1084,28 @@
       state.previewingVoiceId = null;
     }
 
+    function playThinkingChime() {
+      ensureAudioAwake().then(ctx => {
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + 0.02;
+          [523.25, 659.25].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.045, now + i * 0.08 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.16);
+          });
+        } catch (e) {}
+      });
+    }
+
     async function playAudioArrayBufferZeroCutoff(arrayBuffer, onDone) {
       let finished = false;
       const finishOnce = () => {
@@ -1091,7 +1113,7 @@
         finished = true;
         onDone();
       };
-      const safetyTimer = setTimeout(finishOnce, 25000);
+      let safetyTimer = setTimeout(finishOnce, 35000);
 
       const ctx = await ensureAudioAwake();
       const myToken = ttsPlaybackToken;
@@ -1099,10 +1121,26 @@
         try {
           const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
           if (myToken !== ttsPlaybackToken) { clearTimeout(safetyTimer); finishOnce(); return; }
+
+          // Prepend 220ms digital silence so mobile DAC / Bluetooth wakes BEFORE first syllable
+          const leadSamples = Math.floor(decoded.sampleRate * 0.22);
+          const tailSamples = Math.floor(decoded.sampleRate * 0.08);
+          const padded = ctx.createBuffer(
+            decoded.numberOfChannels,
+            leadSamples + decoded.length + tailSamples,
+            decoded.sampleRate
+          );
+          for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+            padded.getChannelData(ch).set(decoded.getChannelData(ch), leadSamples);
+          }
+
+          clearTimeout(safetyTimer);
+          safetyTimer = setTimeout(finishOnce, Math.max(30000, Math.ceil((padded.duration || 20) * 1000) + 6000));
+
           const source = ctx.createBufferSource();
           const analyser = ctx.createAnalyser();
           analyser.fftSize = 256;
-          source.buffer = decoded;
+          source.buffer = padded;
           source.connect(analyser);
           analyser.connect(ctx.destination);
           activeBufferSource = source;
@@ -1125,7 +1163,7 @@
             cancelAnimationFrame(speakAnimRaf);
             finishOnce();
           };
-          source.start(ctx.currentTime + 0.04);
+          source.start(ctx.currentTime + 0.03);
           speakAnimRaf = requestAnimationFrame(animate);
           return;
         } catch (e) {}
@@ -1136,7 +1174,7 @@
       fallbackAudioEl = new Audio(url);
       fallbackAudioEl.onended = () => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); };
       fallbackAudioEl.onerror = () => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); };
-      await new Promise(r => setTimeout(r, 140));
+      await new Promise(r => setTimeout(r, 220));
       fallbackAudioEl.play().catch(() => { clearTimeout(safetyTimer); URL.revokeObjectURL(url); finishOnce(); });
     }
 
@@ -1564,48 +1602,135 @@
     }
 
     const TEAM_QUERY_MAP = {
-      galatasaray: 'Galatasaray',
-      'fenerbahçe': 'Fenerbahce',
-      fenerbahce: 'Fenerbahce',
-      'beşiktaş': 'Besiktas',
-      besiktas: 'Besiktas',
-      trabzonspor: 'Trabzonspor',
-      trabzon: 'Trabzonspor',
-      'başakşehir': 'Istanbul Basaksehir',
-      'real madrid': 'Real Madrid',
-      barcelona: 'Barcelona',
-      arsenal: 'Arsenal',
-      liverpool: 'Liverpool',
-      chelsea: 'Chelsea',
-      'manchester city': 'Manchester City',
-      'manchester united': 'Manchester United',
-      lakers: 'Los Angeles Lakers',
-      celtics: 'Boston Celtics'
+      'beşiktaş': { tsdb: 'Besiktas', espnId: '1895', league: 'tur.1', trName: 'Beşiktaş' },
+      besiktas: { tsdb: 'Besiktas', espnId: '1895', league: 'tur.1', trName: 'Beşiktaş' },
+      bjk: { tsdb: 'Besiktas', espnId: '1895', league: 'tur.1', trName: 'Beşiktaş' },
+      galatasaray: { tsdb: 'Galatasaray', espnId: '', league: 'tur.1', trName: 'Galatasaray' },
+      gs: { tsdb: 'Galatasaray', espnId: '', league: 'tur.1', trName: 'Galatasaray' },
+      'fenerbahçe': { tsdb: 'Fenerbahce', espnId: '', league: 'tur.1', trName: 'Fenerbahçe' },
+      fenerbahce: { tsdb: 'Fenerbahce', espnId: '', league: 'tur.1', trName: 'Fenerbahçe' },
+      fb: { tsdb: 'Fenerbahce', espnId: '', league: 'tur.1', trName: 'Fenerbahçe' },
+      trabzonspor: { tsdb: 'Trabzonspor', espnId: '', league: 'tur.1', trName: 'Trabzonspor' },
+      trabzon: { tsdb: 'Trabzonspor', espnId: '', league: 'tur.1', trName: 'Trabzonspor' },
+      'başakşehir': { tsdb: 'Istanbul Basaksehir', espnId: '', league: 'tur.1', trName: 'Başakşehir' },
+      samsunspor: { tsdb: 'Samsunspor', espnId: '', league: 'tur.1', trName: 'Samsunspor' },
+      'göztepe': { tsdb: 'Goztepe', espnId: '', league: 'tur.1', trName: 'Göztepe' },
+      'real madrid': { tsdb: 'Real Madrid', espnId: '86', league: 'esp.1', trName: 'Real Madrid' },
+      barcelona: { tsdb: 'Barcelona', espnId: '83', league: 'esp.1', trName: 'Barcelona' },
+      arsenal: { tsdb: 'Arsenal', espnId: '359', league: 'eng.1', trName: 'Arsenal' },
+      liverpool: { tsdb: 'Liverpool', espnId: '364', league: 'eng.1', trName: 'Liverpool' },
+      chelsea: { tsdb: 'Chelsea', espnId: '363', league: 'eng.1', trName: 'Chelsea' },
+      'manchester city': { tsdb: 'Manchester City', espnId: '382', league: 'eng.1', trName: 'Manchester City' },
+      'manchester united': { tsdb: 'Manchester United', espnId: '360', league: 'eng.1', trName: 'Manchester United' },
+      bayern: { tsdb: 'Bayern Munich', espnId: '132', league: 'ger.1', trName: 'Bayern Münih' },
+      psg: { tsdb: 'Paris Saint-Germain', espnId: '160', league: 'fra.1', trName: 'PSG' },
+      inter: { tsdb: 'Inter Milan', espnId: '110', league: 'ita.1', trName: 'Inter' },
+      lakers: { tsdb: 'Los Angeles Lakers', espnId: '13', league: 'nba', trName: 'LA Lakers' },
+      celtics: { tsdb: 'Boston Celtics', espnId: '2', league: 'nba', trName: 'Boston Celtics' }
     };
+
+    const espnTeamIdCache = {};
+
+    async function resolveEspnTeamId(teamInfo) {
+      if (teamInfo.espnId) return teamInfo.espnId;
+      const cacheKey = `${teamInfo.league}:${teamInfo.tsdb}`;
+      if (espnTeamIdCache[cacheKey]) return espnTeamIdCache[cacheKey];
+      try {
+        const sport = teamInfo.league === 'nba' ? 'basketball/nba' : `soccer/${teamInfo.league}`;
+        const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sport}/teams`);
+        if (res.ok) {
+          const data = await res.json();
+          const teams = data?.sports?.[0]?.leagues?.[0]?.teams || [];
+          const needle = teamInfo.tsdb.toLowerCase();
+          const found = teams.find(t => {
+            const nm = (t.team?.displayName || t.team?.name || '').toLowerCase();
+            return nm.includes(needle) || needle.includes(nm);
+          });
+          if (found?.team?.id) {
+            espnTeamIdCache[cacheKey] = found.team.id;
+            return found.team.id;
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function parseEspnEvents(events) {
+      const now = Date.now();
+      const mapped = (events || []).map(ev => {
+        const comp = ev.competitions?.[0];
+        const home = comp?.competitors?.find(c => c.homeAway === 'home') || comp?.competitors?.[0];
+        const away = comp?.competitors?.find(c => c.homeAway === 'away') || comp?.competitors?.[1];
+        const dt = ev.date ? new Date(ev.date) : null;
+        const ts = dt ? dt.getTime() : 0;
+        const dtStr = dt ? dt.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+        const completed = Boolean(ev.status?.type?.completed || comp?.status?.type?.completed);
+        const stateStr = ev.status?.type?.shortDetail || comp?.status?.type?.shortDetail || (completed ? 'MS' : 'Yakında');
+        const hName = home?.team?.shortDisplayName || home?.team?.displayName || home?.team?.name || 'Ev';
+        const aName = away?.team?.shortDisplayName || away?.team?.displayName || away?.team?.name || 'Dep';
+        const hScore = home?.score?.displayValue ?? home?.score ?? '';
+        const aScore = away?.score?.displayValue ?? away?.score ?? '';
+        const hasScore = completed || (hScore !== '' && aScore !== '');
+        return {
+          ts,
+          completed,
+          home: hName,
+          away: aName,
+          homeLogo: home?.team?.logos?.[0]?.href || home?.team?.logo || '',
+          awayLogo: away?.team?.logos?.[0]?.href || away?.team?.logo || '',
+          score: hasScore ? `${hScore} - ${aScore}` : 'VS',
+          dateTime: `${completed ? 'Sonuç' : 'Sonraki'} • ${dtStr || stateStr}`,
+          fullText: `${hName} ${hasScore ? hScore + '-' + aScore : 'vs'} ${aName} (${completed ? 'Tamamlandı' : 'Gelecek Maç'}, ${dtStr || stateStr})`
+        };
+      });
+      const past = mapped.filter(m => m.completed || (m.ts && m.ts < now - 7200000)).sort((a, b) => b.ts - a.ts);
+      const upcoming = mapped.filter(m => !m.completed && (!m.ts || m.ts >= now - 7200000)).sort((a, b) => a.ts - b.ts);
+      return [...upcoming.slice(0, 2), ...past.slice(0, 3)];
+    }
 
     async function fetchFreeSports(userText) {
       const q = userText.toLowerCase();
-      const matchedKey = Object.keys(TEAM_QUERY_MAP).find(k => q.includes(k));
+      const matchedKey = Object.keys(TEAM_QUERY_MAP).find(k => {
+        if (k.length <= 3) return new RegExp(`\\b${k}\\b`, 'i').test(q);
+        return q.includes(k);
+      });
+      const teamInfo = matchedKey ? TEAM_QUERY_MAP[matchedKey] : null;
       let matches = [];
-      let title = 'Skorboard';
+      let title = teamInfo ? `${teamInfo.trName} Skorboard` : 'Skorboard';
       let newsFallbackText = '';
 
-      // 1) TheSportsDB (official team badges + last/next matches + kickoff time)
-      if (matchedKey) {
+      // 1) ESPN Team Schedule (returns BOTH past results + upcoming fixtures with logos!)
+      if (teamInfo) {
         try {
-          const teamSearch = TEAM_QUERY_MAP[matchedKey];
-          const tRes = await fetch(`https://www.thesportsdb.com/api/v1/json/3/searchteams.php?t=${encodeURIComponent(teamSearch)}`);
+          const espnId = await resolveEspnTeamId(teamInfo);
+          if (espnId) {
+            const sport = teamInfo.league === 'nba' ? 'basketball/nba' : `soccer/${teamInfo.league}`;
+            const schedRes = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sport}/teams/${espnId}/schedule`);
+            if (schedRes.ok) {
+              const schedData = await schedRes.json();
+              if (Array.isArray(schedData?.events) && schedData.events.length > 0) {
+                matches = parseEspnEvents(schedData.events);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      // 2) TheSportsDB Free Key 123 (key '3' was retired!)
+      if (matches.length === 0 && teamInfo) {
+        try {
+          const tRes = await fetch(`https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(teamInfo.tsdb)}`);
           const tData = await tRes.json();
           const team = tData?.teams?.[0];
           if (team && team.idTeam) {
             title = `${team.strTeam} Skorboard`;
             const [lastRes, nextRes] = await Promise.all([
-              fetch(`https://www.thesportsdb.com/api/v1/json/3/eventslast.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({})),
-              fetch(`https://www.thesportsdb.com/api/v1/json/3/eventsnext.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({}))
+              fetch(`https://www.thesportsdb.com/api/v1/json/123/eventslast.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({})),
+              fetch(`https://www.thesportsdb.com/api/v1/json/123/eventsnext.php?id=${team.idTeam}`).then(r => r.json()).catch(() => ({}))
             ]);
             const rawEvents = [
-              ...(Array.isArray(nextRes?.events) ? nextRes.events.slice(0, 1) : []),
-              ...(Array.isArray(lastRes?.results) ? lastRes.results.slice(0, 2) : [])
+              ...(Array.isArray(nextRes?.events) ? nextRes.events.slice(0, 2) : []),
+              ...(Array.isArray(lastRes?.results) ? lastRes.results.slice(0, 3) : [])
             ];
             matches = rawEvents.map(ev => {
               const hScore = ev.intHomeScore != null ? ev.intHomeScore : '';
@@ -1628,55 +1753,36 @@
         } catch (e) {}
       }
 
-      // 2) ESPN Scoreboard fallback / league view
+      // 3) ESPN League Scoreboard if general league query
       if (matches.length === 0) {
-        let leaguePath = 'soccer/tur.1';
-        title = 'Süper Lig Skorboard';
-        if (/premier|ingiltere|arsenal|liverpool|city|united|chelsea/.test(q)) {
-          leaguePath = 'soccer/eng.1'; title = 'Premier League Skorboard';
-        } else if (/la liga|ispanya|real madrid|barcelona|atletico/.test(q)) {
-          leaguePath = 'soccer/esp.1'; title = 'La Liga Skorboard';
-        } else if (/şampiyonlar|champions/.test(q)) {
-          leaguePath = 'soccer/uefa.champions'; title = 'Şampiyonlar Ligi';
-        } else if (/nba|basket|lakers|celtics|warriors/.test(q)) {
-          leaguePath = 'basketball/nba'; title = 'NBA Skorboard';
+        let leaguePath = teamInfo ? (teamInfo.league === 'nba' ? 'basketball/nba' : `soccer/${teamInfo.league}`) : 'soccer/tur.1';
+        if (!teamInfo) {
+          title = 'Süper Lig Skorboard';
+          if (/premier|ingiltere/.test(q)) { leaguePath = 'soccer/eng.1'; title = 'Premier League Skorboard'; }
+          else if (/la liga|ispanya/.test(q)) { leaguePath = 'soccer/esp.1'; title = 'La Liga Skorboard'; }
+          else if (/şampiyonlar|champions/.test(q)) { leaguePath = 'soccer/uefa.champions'; title = 'Şampiyonlar Ligi'; }
+          else if (/nba|basket/.test(q)) { leaguePath = 'basketball/nba'; title = 'NBA Skorboard'; }
         }
-
         try {
           const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${leaguePath}/scoreboard`);
           if (res.ok) {
             const data = await res.json();
-            const events = Array.isArray(data.events) ? data.events : [];
-            matches = events.slice(0, 5).map(ev => {
-              const comp = ev.competitions?.[0];
-              const home = comp?.competitors?.find(c => c.homeAway === 'home') || comp?.competitors?.[0];
-              const away = comp?.competitors?.find(c => c.homeAway === 'away') || comp?.competitors?.[1];
-              const dt = ev.date ? new Date(ev.date) : null;
-              const dtStr = dt ? dt.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-              const status = ev.status?.type?.shortDetail || '';
-              const hName = home?.team?.shortDisplayName || home?.team?.name || 'Ev';
-              const aName = away?.team?.shortDisplayName || away?.team?.name || 'Dep';
-              const hScore = home?.score ?? '-';
-              const aScore = away?.score ?? '-';
-              return {
-                home: hName,
-                away: aName,
-                homeLogo: home?.team?.logo || '',
-                awayLogo: away?.team?.logo || '',
-                score: `${hScore} - ${aScore}`,
-                dateTime: `${status}${dtStr ? ' • ' + dtStr : ''}`,
-                fullText: `${hName} ${hScore} - ${aScore} ${aName} (${status} ${dtStr})`
-              };
-            });
+            if (Array.isArray(data.events) && data.events.length > 0) {
+              matches = parseEspnEvents(data.events).slice(0, 5);
+            }
           }
         } catch (e) {}
       }
 
-      // 3) Live Google News Sports fallback so we NEVER return empty
-      if (matches.length === 0) {
-        const web = await fetchFreeWebResearch(`${matchedKey || userText} maç sonucu skoru`);
+      // 4) Always enrich with live Turkish sports news for context (especially for recent/next match details!)
+      try {
+        const searchSubject = teamInfo ? teamInfo.trName : userText;
+        const newsQuery = /sonraki|gelecek|ne zaman|kiminle/.test(q)
+          ? `${searchSubject} sonraki maçı fikstür ne zaman`
+          : `${searchSubject} maçı skoru kaç kaç`;
+        const web = await fetchFreeWebResearch(newsQuery);
         newsFallbackText = web.contextText;
-      }
+      } catch (e) {}
 
       return { title, matches, newsFallbackText };
     }
@@ -1709,70 +1815,151 @@
       return { rows, contextText: ctx.join(' | ') };
     }
 
+    function pushResearchItem(items, contextLines, item, ctxLine) {
+      if (!item.title || items.some(x => x.title.toLowerCase() === item.title.toLowerCase())) return;
+      items.push(item);
+      if (ctxLine) contextLines.push(ctxLine);
+    }
+
+    async function fetchRssMultiProxy(rssUrl, sourceLabel, items, contextLines, limit = 3) {
+      const parseXml = (xmlStr) => {
+        const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
+        Array.from(doc.querySelectorAll('item')).slice(0, limit).forEach(n => {
+          const title = n.querySelector('title')?.textContent?.trim();
+          const link = n.querySelector('link')?.textContent?.trim();
+          const pub = n.querySelector('pubDate')?.textContent?.trim() || '';
+          if (title && link) {
+            pushResearchItem(
+              items, contextLines,
+              { title, url: link, source: `${sourceLabel} • ${pub.slice(0, 16)}` },
+              `[${sourceLabel} ${pub.slice(0, 22)}]: ${title}`
+            );
+          }
+        });
+      };
+
+      await Promise.any([
+        fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
+          .then(r => r.json())
+          .then(d => {
+            if (!Array.isArray(d?.items) || d.items.length === 0) throw new Error('empty');
+            d.items.slice(0, limit).forEach(a => {
+              if (a.title && a.link) {
+                pushResearchItem(
+                  items, contextLines,
+                  { title: a.title, url: a.link, source: `${sourceLabel} • ${(a.pubDate || '').slice(0, 16)}` },
+                  `[${sourceLabel} ${a.pubDate || ''}]: ${a.title}`
+                );
+              }
+            });
+          }),
+        fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`)
+          .then(r => { if (!r.ok) throw new Error('bad'); return r.text(); })
+          .then(parseXml),
+        fetch(`https://proxy.killcors.com/?url=${encodeURIComponent(rssUrl)}`)
+          .then(r => { if (!r.ok) throw new Error('bad'); return r.text(); })
+          .then(parseXml)
+      ]).catch(() => {});
+    }
+
     async function fetchFreeWebResearch(query) {
       const cleanQ = query.replace(/^(araştır|google'?da ara|internetten bak|nedir|kimdir|ne zaman|son dakika|güncel)\s+/i, '').trim() || query;
       const items = [];
       const contextLines = [];
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=tr&gl=TR&ceid=TR:tr`;
+      const gNewsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=tr&gl=TR&ceid=TR:tr`;
+      const bingNewsUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(cleanQ)}&format=rss&mkt=tr-TR`;
 
-      // 1) Google News TR via rss2json (fast JSON) + AllOrigins XML + CorsProxy XML
-      const gNewsRss2Json = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
+      // 1) Google News TR (3-proxy race)
+      const gNewsP = fetchRssMultiProxy(gNewsUrl, 'Google Haberler', items, contextLines, 4);
+
+      // 2) Bing News TR (3-proxy race)
+      const bingNewsP = fetchRssMultiProxy(bingNewsUrl, 'Bing Haberler', items, contextLines, 3);
+
+      // 3) GDELT 2.0 Global & Turkish Live News API (100% Native CORS *)
+      const gdeltP = fetch(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(cleanQ)}&mode=artlist&format=json&maxrecords=5&timespan=14d`)
         .then(r => r.json())
         .then(d => {
-          (d?.items || []).slice(0, 4).forEach(a => {
-            if (a.title && a.link && !items.some(x => x.title === a.title)) {
-              items.push({ title: a.title, url: a.link, source: `Google Haberler • ${(a.pubDate || '').slice(0, 16)}` });
-              contextLines.push(`[Google Haberler ${a.pubDate || ''}]: ${a.title}`);
+          (d?.articles || []).slice(0, 4).forEach(a => {
+            if (a.title && a.url) {
+              pushResearchItem(
+                items, contextLines,
+                { title: a.title, url: a.url, source: `GDELT • ${a.domain || 'Haber'}` },
+                `[GDELT ${a.seendate?.slice(0, 8) || ''} - ${a.domain || ''}]: ${a.title}`
+              );
             }
           });
         }).catch(() => {});
 
-      const gNewsAllOrigins = fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`)
-        .then(r => r.text())
-        .then(xmlStr => {
-          const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
-          Array.from(doc.querySelectorAll('item')).slice(0, 4).forEach(n => {
-            const title = n.querySelector('title')?.textContent?.trim();
-            const link = n.querySelector('link')?.textContent?.trim();
-            const pub = n.querySelector('pubDate')?.textContent?.trim() || '';
-            if (title && link && !items.some(x => x.title === title)) {
-              items.push({ title, url: link, source: `Google Haberler • ${pub.slice(0, 16)}` });
-              contextLines.push(`[Google Haberler ${pub}]: ${title}`);
-            }
-          });
-        }).catch(() => {});
-
-      // 2) Wikipedia TR with full intro extract (CORS-open via origin=*)
-      const wikiTrPromise = fetch(`https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&exchars=450&format=json&origin=*`)
+      // 4) Wikipedia TR + EN (Native CORS via origin=*)
+      const wikiTrP = fetch(`https://tr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=2&prop=extracts&exintro=1&explaintext=1&exchars=450&format=json&origin=*`)
         .then(r => r.json())
         .then(d => {
-          const pages = Object.values(d?.query?.pages || {});
-          pages.forEach(p => {
+          Object.values(d?.query?.pages || {}).forEach(p => {
             if (p.title) {
-              items.push({ title: p.title, url: `https://tr.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`, source: 'Wikipedia TR' });
-              contextLines.push(`[Wikipedia TR - ${p.title}]: ${(p.extract || '').slice(0, 350)}`);
+              pushResearchItem(
+                items, contextLines,
+                { title: p.title, url: `https://tr.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`, source: 'Wikipedia TR' },
+                `[Wikipedia TR - ${p.title}]: ${(p.extract || '').slice(0, 350)}`
+              );
             }
           });
         }).catch(() => {});
 
-      // 3) HackerNews Algolia Real-Time Search (CORS-open)
-      const hnPromise = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(cleanQ)}&hitsPerPage=2`)
+      const wikiEnP = fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exchars=350&format=json&origin=*`)
+        .then(r => r.json())
+        .then(d => {
+          Object.values(d?.query?.pages || {}).forEach(p => {
+            if (p.title) {
+              pushResearchItem(
+                items, contextLines,
+                { title: p.title, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`, source: 'Wikipedia EN' },
+                `[Wikipedia EN - ${p.title}]: ${(p.extract || '').slice(0, 280)}`
+              );
+            }
+          });
+        }).catch(() => {});
+
+      // 5) DuckDuckGo Instant Answer API (Native CORS)
+      const ddgP = fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQ)}&format=json&no_html=1&skip_disambig=1`)
+        .then(r => r.json())
+        .then(d => {
+          if (d?.AbstractText) {
+            pushResearchItem(
+              items, contextLines,
+              { title: d.Heading || cleanQ, url: d.AbstractURL || 'https://duckduckgo.com', source: 'DuckDuckGo Özet' },
+              `[DuckDuckGo]: ${d.AbstractText.slice(0, 350)}`
+            );
+          }
+        }).catch(() => {});
+
+      // 6) Turkish Breaking News Feeds (TRT Haber + BBC Türkçe) for gündem/son dakika
+      const extraP = [];
+      if (/gündem|son dakika|haber|türkiye|bugün ne oldu/i.test(query)) {
+        extraP.push(fetchRssMultiProxy('https://www.trthaber.com/sondakika.rss', 'TRT Haber', items, contextLines, 3));
+        extraP.push(fetchRssMultiProxy('https://feeds.bbci.co.uk/turkce/rss.xml', 'BBC Türkçe', items, contextLines, 3));
+      }
+
+      // 7) HackerNews Algolia (Tech/AI) + OpenAlex (Bilim/Araştırma)
+      const hnP = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(cleanQ)}&hitsPerPage=2`)
         .then(r => r.json())
         .then(d => {
           (d?.hits || []).forEach(h => {
             if (h.title) {
-              items.push({ title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, source: 'HackerNews Güncel' });
-              contextLines.push(`[HN Güncel]: ${h.title}`);
+              pushResearchItem(
+                items, contextLines,
+                { title: h.title, url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`, source: 'HackerNews' },
+                `[HN]: ${h.title}`
+              );
             }
           });
         }).catch(() => {});
 
       await Promise.race([
-        Promise.allSettled([gNewsRss2Json, gNewsAllOrigins, wikiTrPromise, hnPromise]),
-        new Promise(r => setTimeout(r, 4800))
+        Promise.allSettled([gNewsP, bingNewsP, gdeltP, wikiTrP, wikiEnP, ddgP, hnP, ...extraP]),
+        new Promise(r => setTimeout(r, 5500))
       ]);
 
-      return { items, contextText: contextLines.join('\n') };
+      return { items: items.slice(0, 8), contextText: contextLines.join('\n') };
     }
 
     function detectLocalIntent(text) {
@@ -1781,8 +1968,8 @@
       if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
       if (/\b(dolar|euro|btc|bitcoin|ethereum|kur|döviz)\b/.test(q)) return 'finance';
-      if (/\b(maç|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona)\b/.test(q)) return 'sports';
-      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar|güncel|kim kazandı|ne oldu)\b/.test(q)) return 'web';
+      if (/\b(maç|maçı|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|başakşehir|samsunspor|göztepe|bjk|gs|fb|ts|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona|arsenal|liverpool|chelsea|bayern|psg|inter|kiminle oynuyor)\b/.test(q)) return 'sports';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|kimdir|nedir|neden|nasıl çalışır|kaç yılında|fiyatı ne|ne kadar|güncel|kim kazandı|ne oldu|son durum)\b/.test(q)) return 'web';
       return 'chat';
     }
 
@@ -2102,8 +2289,7 @@ Kurallar:
     function playFillerNonBlocking(line) {
       el.liveCaptionText.textContent = line;
       setExpression('thinking');
-      // Fire-and-forget with hard cap; never blocks Groq/fetch pipeline!
-      speakText(line, true).catch(() => {});
+      playThinkingChime();
     }
 
     async function callGroqChat(recentMessages, liveToolContext, allowSearchDirective) {
@@ -2239,7 +2425,7 @@ Kurallar:
       }
 
       try {
-        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(state.elevenVoice)}?output_format=mp3_44100_128&optimize_streaming_latency=0`, {
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(state.elevenVoice)}?output_format=mp3_44100_128&optimize_streaming_latency=2`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -2296,7 +2482,7 @@ Kurallar:
         const maxMs = Math.min(18000, Math.max(3500, text.length * 140));
         const hardTimeout = setTimeout(complete, maxMs);
 
-        const chunks = text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text];
+        const chunks = text.length <= 220 ? [text] : (text.match(/[^.!?]+[.!?]*/g)?.map(s => s.trim()).filter(Boolean) || [text]);
         const targetLang = state.language === 'en' ? 'en-US' : 'tr-TR';
         const voices = cachedSynthVoices.length ? cachedSynthVoices : window.speechSynthesis.getVoices();
         const preferredVoice = voices.find(v => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) || null;
@@ -2500,7 +2686,7 @@ Kurallar:
 
       if (key) {
         try {
-          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.voice_id)}?output_format=mp3_44100_128&optimize_streaming_latency=0`, {
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.voice_id)}?output_format=mp3_44100_128&optimize_streaming_latency=2`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'xi-api-key': key },
             body: JSON.stringify({
