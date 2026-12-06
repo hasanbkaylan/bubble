@@ -417,25 +417,37 @@
                 <button id="btnTestSelectedTts" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 text-[10px] font-semibold border border-amber-400/30 active:scale-95 transition">Sesi Test Et</button>
               </div>
               <div id="ttsEngineCards" class="grid grid-cols-2 gap-2">
-                <button type="button" data-tts="elevenlabs" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">ElevenLabs</p>
-                  <p class="text-[10px] text-slate-400">Ultra Doğal • API Key</p>
-                </button>
                 <button type="button" data-tts="bubble-cute" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">Bubble Tatlı Ton</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Neşeli &amp; Canlı</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Neşeli &amp; Canlı</p>
                 </button>
                 <button type="button" data-tts="browser" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">Google / Cihaz Doğal</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Standart TR</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Standart TR</p>
+                </button>
+                <button type="button" data-tts="bubble-story" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Masal / Hikaye Tonu</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Sıcak &amp; Akıcı</p>
                 </button>
                 <button type="button" data-tts="bubble-deep" class="tts-card p-2.5 rounded-xl border text-left transition">
                   <p class="text-[11px] font-bold text-white">Bilge / Tok Ton</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Sakin &amp; Net</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Sakin &amp; Net</p>
                 </button>
-                <button type="button" data-tts="openai-custom" class="tts-card col-span-2 p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">OpenAI TTS (tts-1 / nova, shimmer, alloy)</p>
-                  <p class="text-[10px] text-slate-400">Opsiyonel OpenAI Key ile yüksek kalite</p>
+                <button type="button" data-tts="bubble-energetic" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Enerjik Sunucu</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Hızlı &amp; Dinamik</p>
+                </button>
+                <button type="button" data-tts="bubble-asmr" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Sakin / Rahatlatıcı</p>
+                  <p class="text-[10px] text-emerald-300">API'siz • Yumuşak Ton</p>
+                </button>
+                <button type="button" data-tts="elevenlabs" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">ElevenLabs</p>
+                  <p class="text-[10px] text-slate-400">Ultra Doğal • Opsiyonel Key</p>
+                </button>
+                <button type="button" data-tts="openai-custom" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">OpenAI / Özel TTS</p>
+                  <p class="text-[10px] text-slate-400">Opsiyonel Key • Nova/Alloy</p>
                 </button>
               </div>
               <div id="extraTtsVoiceRow" class="grid grid-cols-2 gap-2 pt-1">
@@ -2691,6 +2703,137 @@
       return c.toDataURL('image/png');
     };
 
+    async function fetchReliableImageAndFallbacks(userText) {
+      const engPrompt = translateImagePromptToEnglish(userText);
+      const qClean = engPrompt.replace(/, digital art.*$/i, '').trim() || 'cute cat';
+      const urls = [];
+
+      // 1. Lexica.art (Real AI Art Search, no API key, CORS open)
+      try {
+        const res = await fetch(`https://lexica.art/api/v1/search?q=${encodeURIComponent(qClean)}`);
+        if (res.ok) {
+          const d = await res.json();
+          const imgs = (d.images || []).slice(0, 3).map(x => x.srcSmall || x.src).filter(Boolean);
+          urls.push(...imgs);
+        }
+      } catch (e) {}
+
+      // 2. Openverse Creative Commons Image Search (No key, CORS open)
+      try {
+        const res = await fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(qClean)}&page_size=3`);
+        if (res.ok) {
+          const d = await res.json();
+          const imgs = (d.results || []).map(x => x.thumbnail || x.url).filter(Boolean);
+          urls.push(...imgs);
+        }
+      } catch (e) {}
+
+      // 3. Wikimedia Commons Media Search (No key, CORS *)
+      try {
+        const res = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(qClean)}&gsrlimit=3&prop=imageinfo&iiprop=url&format=json&origin=*`);
+        if (res.ok) {
+          const d = await res.json();
+          const pages = Object.values(d.query?.pages || {});
+          for (const pg of pages) {
+            const u = pg.imageinfo?.[0]?.url;
+            if (u && /\.(jpg|jpeg|png|webp)$/i.test(u)) urls.push(u);
+          }
+        }
+      } catch (e) {}
+
+      // 4. Pollinations fallback
+      const seed = Math.floor(Math.random() * 99999);
+      urls.push(`https://image.pollinations.ai/prompt/${encodeURIComponent(engPrompt)}?width=512&height=384&nologo=true&seed=${seed}`);
+
+      return {
+        primary: urls[0] || window.__drawProceduralArtDataUrl(userText),
+        fallbacks: urls.slice(1),
+        prompt: userText
+      };
+    }
+
+    async function fetchExtra50Sources(userText) {
+      const q = userText.toLowerCase();
+      // ISS Space Station Live Position
+      if (/(iss|uzay istasyonu nerede|astronotlar nerede)/.test(q)) {
+        try {
+          const r = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
+          if (r.ok) {
+            const d = await r.json();
+            return { widget: { title: '🛰️ ISS Canlı Konum', main: `${d.latitude.toFixed(2)}°, ${d.longitude.toFixed(2)}°`, sub: `Hız: ${Math.round(d.velocity)} km/s • İrtifa: ${Math.round(d.altitude)} km` }, ctx: `Uluslararası Uzay İstasyonu (ISS) şu an ${d.latitude.toFixed(2)} enlem, ${d.longitude.toFixed(2)} boylamında ve saatte ${Math.round(d.velocity)} km hızla ilerliyor.` };
+          }
+        } catch (e) {}
+      }
+      // Kripto Korku & Açgözlülük Endeksi
+      if (/(korku endeksi|açgözlülük|fear and greed|piyasa psikolojisi)/.test(q)) {
+        try {
+          const r = await fetch('https://api.alternative.me/fng/');
+          if (r.ok) {
+            const d = await r.json();
+            const item = d.data?.[0];
+            if (item) return { widget: { title: '📊 Kripto Korku & Açgözlülük', main: `${item.value}/100 (${item.value_classification})`, sub: 'Alternative.me Canlı Endeks' }, ctx: `Kripto piyasası Korku ve Açgözlülük Endeksi şu an ${item.value}/100 (${item.value_classification}).` };
+          }
+        } catch (e) {}
+      }
+      // GitHub & Yazılım Trendleri
+      if (/(github|açık kaynak|yazılım trend|dev\.to|programlama)/.test(q)) {
+        try {
+          const r = await fetch('https://dev.to/api/articles?top=1&per_page=3');
+          if (r.ok) {
+            const d = await r.json();
+            const titles = (d || []).slice(0, 3).map(a => a.title);
+            if (titles.length) return { widget: { title: '💻 Yazılım Gündemi (Dev.to)', main: titles[0], sub: titles.slice(1).join(' • ') }, ctx: `Güncel yazılım makaleleri: ${titles.join('; ')}.` };
+          }
+        } catch (e) {}
+      }
+      // Film / Dizi / Müzik (iTunes Search API - CORS open, no key)
+      if (/(şarkı|müzik|albüm|sanatçı|dinle)/.test(q)) {
+        const term = userText.replace(/(şarkı|müzik|albüm|bul|ara|öner)/gi, '').trim() || 'Tarkan';
+        try {
+          const r = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&limit=3`);
+          if (r.ok) {
+            const d = await r.json();
+            const tracks = (d.results || []).map(x => `${x.artistName} - ${x.trackName}`);
+            if (tracks.length) return { widget: { title: '🎵 Müzik Arama', main: tracks[0], sub: tracks.slice(1).join(' • ') }, ctx: `Bulunan şarkılar: ${tracks.join(', ')}.` };
+          }
+        } catch (e) {}
+      }
+      // İçecek / Kokteyl Tarifi (TheCocktailDB)
+      if (/(içecek|kokteyl|smoothie|limonata|kahve tarifi)/.test(q)) {
+        try {
+          const r = await fetch('https://www.thecocktaildb.com/api/json/v1/1/random.php');
+          if (r.ok) {
+            const d = await r.json();
+            const dr = d.drinks?.[0];
+            if (dr) return { widget: { title: '🍹 İçecek Önerisi', main: dr.strDrink, sub: `${dr.strCategory} • ${dr.strGlass}` }, ctx: `İçecek önerisi: ${dr.strDrink} (${dr.strCategory}).` };
+          }
+        } catch (e) {}
+      }
+      // Tavsiye / Ne Yapsam (AdviceSlip)
+      if (/(tavsiye ver|ne yapsam|canım sıkıldı|aktivite öner)/.test(q)) {
+        try {
+          const r = await fetch('https://api.adviceslip.com/advice');
+          if (r.ok) {
+            const d = await r.json();
+            if (d.slip?.advice) return { widget: null, ctx: `Günün tavsiyesi: "${d.slip.advice}". Bunu Türkçe sıcak bir şekilde ilet.` };
+          }
+        } catch (e) {}
+      }
+      // Sanat Eseri / Müze (Art Institute of Chicago)
+      if (/(tablo|sanat eseri|müze|ressam)/.test(q)) {
+        const term = userText.replace(/(tablo|sanat eseri|müze|bul|göster)/gi, '').trim() || 'monet';
+        try {
+          const r = await fetch(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(term)}&limit=2&fields=title,artist_display,date_display`);
+          if (r.ok) {
+            const d = await r.json();
+            const art = d.data?.[0];
+            if (art) return { widget: { title: '🖼️ Sanat Eseri', main: art.title, sub: `${art.artist_display || ''} (${art.date_display || ''})` }, ctx: `Sanat eseri: ${art.title} - ${art.artist_display}.` };
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
     function translateImagePromptToEnglish(trText) {
       const dict = {
         'kedi': 'cat', 'köpek': 'dog', 'uzay': 'outer space galaxies', 'kahve': 'coffee cup',
@@ -3470,16 +3613,10 @@ Kurallar:
           liveToolContext = `Hesap/Seçim sonucu (${u.title}): ${u.main}. Bunu kısa ve neşeli söyle.`;
         }
       } else if (intent === 'image_gen') {
-        playFillerNonBlocking('Fırçamı elime aldım, hayalindeki görseli çiziyorum!');
-        const engPrompt = translateImagePromptToEnglish(userText);
-        const seed = Math.floor(Math.random() * 99999);
-        const primaryUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(engPrompt)}?width=512&height=384&nologo=true&seed=${seed}`;
-        const fallbackUrls = [
-          `https://gen.pollinations.ai/image/${encodeURIComponent(engPrompt)}?width=512&height=384&seed=${seed}`,
-          `https://api.dicebear.com/9.x/glass/svg?seed=${encodeURIComponent(engPrompt)}`
-        ];
-        showStageWidget('image_gen', { url: primaryUrl, fallbacks: fallbackUrls, prompt: userText });
-        const ans = 'İşte istediğin görseli çizdim ve ekrana koydum! Beğendin mi?';
+        playFillerNonBlocking('Fırçamı elime aldım, en güzel görseli bulup çiziyorum!');
+        const imgPack = await fetchReliableImageAndFallbacks(userText);
+        showStageWidget('image_gen', { url: imgPack.primary, fallbacks: imgPack.fallbacks, prompt: imgPack.prompt });
+        const ans = 'İşte istediğin görseli hazırlayıp ekrana koydum! Beğendin mi?';
         state.messages.push({ role: 'assistant', content: ans, mood: 'love', ts: Date.now() });
         renderHistory();
         el.liveCaptionText.textContent = ans;
@@ -3565,7 +3702,13 @@ Kurallar:
           liveToolContext = web.contextText || 'Web aramasında doğrudan özet bulunamadı, genel bilginle en iyi şekilde yanıtla.';
         } catch (e) {}
       } else {
-        clearStageWidget();
+        const extra = await fetchExtra50Sources(userText);
+        if (extra) {
+          if (extra.widget) showStageWidget('utility', extra.widget);
+          liveToolContext = extra.ctx;
+        } else {
+          clearStageWidget();
+        }
       }
 
       setAppStatus('thinking', `${state.assistantName} düşünüyor...`);
@@ -3648,9 +3791,9 @@ Kurallar:
       await waitForAndroidAudioRouteSettle();
       unlockMediaPlayerOnGesture();
 
-      const engine = state.ttsEngine || 'elevenlabs';
+      const engine = state.ttsEngine || (state.elevenKey ? 'elevenlabs' : 'bubble-cute');
 
-      if (engine === 'browser' || engine === 'bubble-cute' || engine === 'bubble-deep') {
+      if (['browser', 'bubble-cute', 'bubble-deep', 'bubble-story', 'bubble-energetic', 'bubble-asmr'].includes(engine)) {
         return speakWithBrowserFallback(text, isFiller, engine);
       }
 
@@ -3731,6 +3874,13 @@ Kurallar:
         const preferredVoice = (state.browserVoiceName ? voices.find(v => v.name === state.browserVoiceName) : null)
           || voices.find(v => v.lang.toLowerCase().startsWith(targetLang.slice(0, 2))) || null;
 
+        // Android anti-cutoff warmup: open speechSynthesis audio focus briefly before first word
+        try {
+          const warm = new SpeechSynthesisUtterance(' ');
+          warm.volume = 0.01;
+          warm.rate = 2;
+          window.speechSynthesis.speak(warm);
+        } catch (e) {}
         let idx = 0;
         const myToken = ttsPlaybackToken;
 
@@ -3751,9 +3901,15 @@ Kurallar:
           utter.lang = targetLang;
           if (preferredVoice) utter.voice = preferredVoice;
           if (toneMode === 'bubble-cute' || toneMode === true) {
-            utter.pitch = 1.15; utter.rate = Math.min(1.15, Number(state.speed || 1) * 1.04);
+            utter.pitch = 1.16; utter.rate = Math.min(1.18, Number(state.speed || 1) * 1.04);
           } else if (toneMode === 'bubble-deep') {
-            utter.pitch = 0.88; utter.rate = Math.max(0.85, Number(state.speed || 1) * 0.96);
+            utter.pitch = 0.84; utter.rate = Math.max(0.82, Number(state.speed || 1) * 0.95);
+          } else if (toneMode === 'bubble-story') {
+            utter.pitch = 0.96; utter.rate = Math.max(0.80, Number(state.speed || 1) * 0.93);
+          } else if (toneMode === 'bubble-energetic') {
+            utter.pitch = 1.08; utter.rate = Math.min(1.30, Number(state.speed || 1) * 1.14);
+          } else if (toneMode === 'bubble-asmr') {
+            utter.pitch = 0.92; utter.rate = Math.max(0.78, Number(state.speed || 1) * 0.88);
           } else {
             utter.pitch = 1.0; utter.rate = Number(state.speed || 1);
           }
