@@ -1646,12 +1646,30 @@
         inner = `
           <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-fuchsia-400/35 backdrop-blur-xl p-3 shadow-2xl">
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full bg-black/50 text-white text-[11px] flex items-center justify-center">✕</button>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300 mb-1.5 pr-6 truncate">🎨 AI Görsel (API'siz)</p>
-            <a href="${data.url}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden bg-slate-900/80 border border-white/10">
-              <img src="${data.url}" alt="AI Görsel" class="w-full h-36 object-cover" />
+            <p class="text-[10px] font-bold uppercase tracking-wider text-fuchsia-300 mb-1.5 pr-6 truncate">🎨 AI Görsel (Çoklu Motor)</p>
+            <a id="genImgLink" href="${data.url}" target="_blank" rel="noopener" class="block rounded-2xl overflow-hidden bg-slate-900/80 border border-white/10 relative">
+              <img id="genImgEl" src="${data.url}" alt="AI Görsel" class="w-full h-36 object-cover" />
+              <span id="genImgStatus" class="hidden absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[9px] text-white"></span>
             </a>
           </div>`;
         el.stageWidgetContainer.innerHTML = inner;
+        const imgEl = document.getElementById('genImgEl');
+        const linkEl = document.getElementById('genImgLink');
+        if (imgEl && Array.isArray(data.fallbacks) && data.fallbacks.length > 0) {
+          let fbIdx = 0;
+          imgEl.onerror = () => {
+            if (fbIdx < data.fallbacks.length) {
+              const nextUrl = data.fallbacks[fbIdx++];
+              imgEl.src = nextUrl;
+              if (linkEl) linkEl.href = nextUrl;
+            } else {
+              imgEl.onerror = null;
+              const localArt = window.__drawProceduralArtDataUrl(data.prompt || 'Bubble Art');
+              imgEl.src = localArt;
+              if (linkEl) linkEl.href = localArt;
+            }
+          };
+        }
         return;
       }
 
@@ -1722,6 +1740,18 @@
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
             <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-2 pr-6 truncate">📱 QR Kod</p>
             <img src="${data.url}" alt="QR" class="w-28 h-28 mx-auto rounded-xl bg-white p-1" />
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'utility') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-indigo-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 mb-1 pr-6 truncate">${data.title || '✨ Sonuç'}</p>
+            <p class="text-sm font-extrabold text-white break-all">${data.main || ''}</p>
+            ${data.sub ? `<p class="text-[10px] text-slate-300 mt-1">${data.sub}</p>` : ''}
           </div>`;
         el.stageWidgetContainer.innerHTML = inner;
         return;
@@ -2631,11 +2661,160 @@
       };
     }
 
+    // Procedural Canvas Art fallback (100% offline-proof when external image APIs fail)
+    window.__drawProceduralArtDataUrl = (prompt) => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 360;
+      const ctx = c.getContext('2d');
+      let hash = 0;
+      for (let i = 0; i < prompt.length; i++) hash = ((hash << 5) - hash) + prompt.charCodeAt(i);
+      const h1 = Math.abs(hash) % 360;
+      const h2 = (h1 + 55) % 360;
+      const g = ctx.createLinearGradient(0, 0, 512, 360);
+      g.addColorStop(0, `hsl(${h1}, 70%, 16%)`);
+      g.addColorStop(1, `hsl(${h2}, 75%, 32%)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 360);
+      for (let i = 0; i < 18; i++) {
+        const x = (Math.abs(hash * (i + 3)) % 480) + 16;
+        const y = (Math.abs(hash * (i + 7)) % 320) + 20;
+        const r = 12 + (Math.abs(hash * (i + 11)) % 55);
+        ctx.fillStyle = `hsla(${(h1 + i * 22) % 360}, 85%, 65%, 0.25)`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(prompt.slice(0, 34), 256, 185);
+      return c.toDataURL('image/png');
+    };
+
+    function translateImagePromptToEnglish(trText) {
+      const dict = {
+        'kedi': 'cat', 'köpek': 'dog', 'uzay': 'outer space galaxies', 'kahve': 'coffee cup',
+        'tatlı': 'cute adorable', 'araba': 'futuristic sports car', 'deniz': 'ocean waves sunset',
+        'dağ': 'majestic mountain', 'robot': 'friendly robot', 'şehir': 'cyberpunk neon city',
+        'güneş': 'golden sun', 'ay': 'glowing moon', 'çiçek': 'vibrant flowers',
+        'orman': 'magical forest', 'ejderha': 'fantasy dragon', 'ev': 'cozy house',
+        'kuş': 'colorful bird', 'balık': 'tropical fish', 'insan': 'portrait', 'kız': 'girl', 'erkek': 'boy',
+        'çiz': '', 'bana': '', 'oluştur': '', 'resim': '', 'görsel': '', 'fotoğraf': '', 'içen': 'drinking'
+      };
+      const words = trText.toLowerCase().replace(/[?!.,]/g, '').split(/\s+/);
+      const mapped = words.map(w => (w in dict ? dict[w] : w)).filter(Boolean);
+      return (mapped.join(' ') || 'cute glowing cosmic art') + ', digital art, vibrant lighting, high quality';
+    }
+
+    async function fetchTurkeyEarthquakes() {
+      try {
+        const res = await fetch('https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=5&minlat=35&maxlat=43&minlon=25&maxlon=45');
+        if (res.ok) {
+          const d = await res.json();
+          const list = (d.features || []).map(f => {
+            const pr = f.properties || {};
+            const dt = pr.time ? new Date(pr.time).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+            return `M${Number(pr.mag || 0).toFixed(1)} - ${pr.flynn_region || 'Türkiye'} (${dt})`;
+          });
+          if (list.length > 0) return list;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    async function fetchAirQuality() {
+      const lat = state.geoCoords?.lat || 41.0082;
+      const lon = state.geoCoords?.lon || 28.9784;
+      const res = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,pm10,pm2_5`);
+      if (!res.ok) throw new Error('AQI alınamadı');
+      const d = await res.json();
+      return d.current || {};
+    }
+
+    async function fetchWorldClocks() {
+      const zones = [
+        { city: 'İstanbul', tz: 'Europe/Istanbul' },
+        { city: 'Londra', tz: 'Europe/London' },
+        { city: 'New York', tz: 'America/New_York' },
+        { city: 'Tokyo', tz: 'Asia/Tokyo' }
+      ];
+      const now = new Date();
+      return zones.map(z => ({
+        label: z.city,
+        value: now.toLocaleTimeString('tr-TR', { timeZone: z.tz, hour: '2-digit', minute: '2-digit' })
+      }));
+    }
+
+    async function fetchFunTriviaOrQuote(type) {
+      if (type === 'quote') {
+        try {
+          const res = await fetch('https://dummyjson.com/quotes/random');
+          if (res.ok) {
+            const d = await res.json();
+            return `"${d.quote}" — ${d.author}`;
+          }
+        } catch (e) {}
+        return 'Başlamak için mükemmel olmak zorunda değilsin, ama mükemmel olmak için başlamak zorundasın.';
+      }
+      try {
+        const res = await fetch('https://uselessfacts.jsph.pl/api/v2/facts/random');
+        if (res.ok) {
+          const d = await res.json();
+          return d.text;
+        }
+      } catch (e) {}
+      return 'Ahtapotların üç kalbi ve mavi kanları vardır!';
+    }
+
+    function generateSecurePassword(len = 14) {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
+      const arr = new Uint32Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, x => chars[x % chars.length]).join('');
+    }
+
+    function tryUtilityMathOrHealth(text) {
+      const q = text.toLowerCase();
+      // BMI / VKİ
+      const bmiM = q.match(/(\d{2,3})\s*(?:cm)?.*?(\d{2,3})\s*(?:kg|kilo)/);
+      if (/(vki|kitle indeksi|ideal kilo)/.test(q) && bmiM) {
+        const h = parseFloat(bmiM[1]) / 100;
+        const w = parseFloat(bmiM[2]);
+        const bmi = w / (h * h);
+        const cat = bmi < 18.5 ? 'Zayıf' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Fazla Kilolu' : 'Obez';
+        return { title: '⚖️ Vücut Kitle İndeksi', main: `${bmi.toFixed(1)} (${cat})`, sub: `${bmiM[1]} cm • ${bmiM[2]} kg` };
+      }
+      // Random Picker: "Ahmet, Mehmet, Ayşe arasından seç"
+      if (/(arasından seç|hangisini seç|kura çek)/.test(q)) {
+        const cleaned = text.replace(/(arasından.*|hangisini.*|kura çek.*)/i, '').trim();
+        const opts = cleaned.split(/,|\bve\b|\bya da\b/i).map(s => s.trim()).filter(Boolean);
+        if (opts.length >= 2) {
+          const pick = opts[Math.floor(Math.random() * opts.length)];
+          return { title: '🎯 Rastgele Seçim', main: pick, sub: `Adaylar: ${opts.join(', ')}` };
+        }
+      }
+      // Countdown to New Year / Date
+      if (/(yılbaşına kaç gün|yeni yıla kaç gün)/.test(q)) {
+        const now = new Date();
+        const ny = new Date(now.getFullYear() + 1, 0, 1);
+        const days = Math.ceil((ny - now) / 86400000);
+        return { title: '🎉 Yılbaşı Sayacı', main: `${days} gün kaldı`, sub: `${ny.getFullYear()} yılına geri sayım` };
+      }
+      return null;
+    }
+
     function detectLocalIntent(text) {
       const q = text.toLowerCase();
       if (/(sayaç|zamanlayıcı|alarm|geri sayım)/.test(q) && /\d+/.test(q)) return 'timer';
       if (/(not al|not ekle|listeye ekle|notlarım|notları göster|notları temizle|notları sil)/.test(q)) return 'notes';
       if (tryLocalCalcOrConvert(text)) return 'calc';
+      if (/(şifre oluştur|parola üret|güçlü şifre)/.test(q)) return 'password';
+      if (/(dünya saatleri|londra saat|tokyo saat|new york saat)/.test(q)) return 'world_clock';
+      if (/(hava kalitesi|kirlilik|aqi|polen)/.test(q)) return 'air_quality';
+      if (/(son depremler|deprem oldu mu|deprem)/.test(q)) return 'earthquake';
+      if (/(günün sözü|motivasyon sözü|özlü söz)/.test(q)) return 'quote';
+      if (/(ilginç bilgi|şaşırt beni|bilgi ver)/.test(q)) return 'fact';
+      if (tryUtilityMathOrHealth(text)) return 'utility_local';
       if (/(resim çiz|görsel oluştur|fotoğraf oluştur|çiz bana|resmini çiz)/.test(q)) return 'image_gen';
       if (/(qr kod|karekod)/.test(q)) return 'qr';
       if (/(nefes egzersiz|rahatlat beni|stres|panik)/.test(q)) return 'breathe';
@@ -2979,20 +3158,84 @@ Kurallar:
     }
 
     async function callPollinationsChat(recentMessages, liveToolContext) {
-      const res = await fetch('https://text.pollinations.ai/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          messages: [
-            { role: 'system', content: buildSystemPrompt(liveToolContext, false) },
-            ...recentMessages
-          ]
-        })
-      });
-      if (!res.ok) throw new Error(`Pollinations ${res.status}`);
-      const txt = await res.text();
-      return txt || '[MOOD:unsure] Yanıt alınamadı.';
+      const models = ['openai-fast', 'openai', 'llama', 'mistral'];
+      for (const m of models) {
+        try {
+          const res = await fetch('https://text.pollinations.ai/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: m,
+              messages: [
+                { role: 'system', content: buildSystemPrompt(liveToolContext, false) },
+                ...recentMessages
+              ]
+            })
+          });
+          if (res.ok) {
+            const txt = (await res.text()).trim();
+            if (txt && !txt.startsWith('<!DOCTYPE') && !txt.startsWith('{')) return txt;
+          }
+        } catch (e) {}
+      }
+      // GET fallback
+      const lastUser = recentMessages[recentMessages.length - 1]?.content || '';
+      const shortPrompt = `${liveToolContext ? liveToolContext.slice(0, 350) + '\n' : ''}Türkçe kısa yanıtla: ${lastUser}`;
+      const getRes = await fetch(`https://text.pollinations.ai/${encodeURIComponent(shortPrompt)}?model=openai-fast`);
+      if (!getRes.ok) throw new Error(`Pollinations ${getRes.status}`);
+      return (await getRes.text()).trim();
+    }
+
+    async function callResilientBrain(recentMessages, liveToolContext, allowSearch, streamPreview, attachedImg) {
+      const useGemini = state.brainProvider === 'gemini' && Boolean(state.geminiKey);
+      const errors = [];
+
+      // 1. Gemini if selected
+      if (useGemini) {
+        try { return await callGeminiChat(recentMessages, liveToolContext, attachedImg); }
+        catch (e) { errors.push(e.message); }
+      }
+
+      // 2. Groq cascade across multiple free models if key exists
+      if (state.groqKey) {
+        const groqQueue = [state.groqModel, 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'gemma2-9b-it']
+          .filter((v, i, a) => v && a.indexOf(v) === i);
+        const origModel = state.groqModel;
+        for (const gm of groqQueue) {
+          try {
+            state.groqModel = gm;
+            const out = await callGroqChat(recentMessages, liveToolContext, allowSearch, streamPreview, attachedImg);
+            state.groqModel = origModel;
+            return out;
+          } catch (e) {
+            errors.push(`${gm}: ${e.message}`);
+          }
+        }
+        state.groqModel = origModel;
+      }
+
+      // 3. API-less Pollinations Multi-Model Cascade
+      if (!attachedImg) {
+        try {
+          return await callPollinationsChat(recentMessages, liveToolContext);
+        } catch (e) {
+          errors.push(`Pollinations: ${e.message}`);
+        }
+      }
+
+      // 4. Zero-failure Local + Live Web/Wikipedia Synthesis Fallback
+      const lastQ = recentMessages[recentMessages.length - 1]?.content || '';
+      if (liveToolContext) {
+        return `[MOOD:happy] ${liveToolContext.split('\n').slice(0, 2).join(' ')}`;
+      }
+      try {
+        const web = await fetchFreeWebResearch(lastQ);
+        if (web.items.length > 0) {
+          showStageWidget('web', web);
+          return `[MOOD:thinking] İşte bulduğum en güncel bilgi: ${web.items[0].title}`;
+        }
+      } catch (e) {}
+      return '[MOOD:wink] Şu an sunucularda yoğunluk var ama hava durumu, maçlar, döviz, namaz vakitleri, hesaplama, sayaç veya resim çizme gibi her konuda yanındayım!';
     }
 
     async function callGeminiChat(recentMessages, liveToolContext, imageDataUrl = null) {
@@ -3183,12 +3426,60 @@ Kurallar:
         setExpression('happy');
         await speakText(ans, false);
         return;
+      } else if (intent === 'password') {
+        const pw = generateSecurePassword(14);
+        showStageWidget('utility', { title: '🔐 Güçlü Şifre', main: pw, sub: '14 karakter • Kriptografik rastgele' });
+        const ans = 'Senin için 14 karakterli güçlü bir şifre oluşturdum ve ekrana koydum!';
+        state.messages.push({ role: 'assistant', content: ans, mood: 'smug', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        setExpression('smug');
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'world_clock') {
+        const rows = await fetchWorldClocks();
+        showStageWidget('finance', { rows });
+        const ans = `Şu an İstanbul ${rows[0].value}, Londra ${rows[1].value}, New York ${rows[2].value}, Tokyo ${rows[3].value}.`;
+        state.messages.push({ role: 'assistant', content: ans, mood: 'happy', ts: Date.now() });
+        renderHistory();
+        el.liveCaptionText.textContent = ans;
+        setExpression('happy');
+        await speakText(ans, false);
+        return;
+      } else if (intent === 'air_quality') {
+        playFillerNonBlocking('Hava kalitesi sensörlerine bakıyorum...');
+        try {
+          const aq = await fetchAirQuality();
+          showStageWidget('utility', { title: '🍃 Hava Kalitesi', main: `AQI: ${aq.european_aqi ?? '-'}`, sub: `PM2.5: ${aq.pm2_5 ?? '-'} • PM10: ${aq.pm10 ?? '-'}` });
+          liveToolContext = `Bulunduğun konumda Avrupa Hava Kalitesi İndeksi (AQI): ${aq.european_aqi}, PM2.5: ${aq.pm2_5}.`;
+        } catch (e) {}
+      } else if (intent === 'earthquake') {
+        playFillerNonBlocking('Son deprem kayıtlarına bakıyorum...');
+        const eqs = await fetchTurkeyEarthquakes();
+        if (eqs.length > 0) {
+          showStageWidget('utility', { title: '🌋 Son Depremler (TR)', main: eqs[0], sub: eqs.slice(1, 3).join(' | ') });
+          liveToolContext = `Türkiye ve çevresindeki son depremler: ${eqs.slice(0, 3).join('; ')}.`;
+        }
+      } else if (intent === 'quote' || intent === 'fact') {
+        const txt = await fetchFunTriviaOrQuote(intent);
+        liveToolContext = `${intent === 'quote' ? 'Günün sözü' : 'İlginç bilgi'}: ${txt}. Bunu Türkçe olarak tatlı bir dille paylaş.`;
+      } else if (intent === 'utility_local') {
+        const u = tryUtilityMathOrHealth(userText);
+        if (u) {
+          showStageWidget('utility', u);
+          liveToolContext = `Hesap/Seçim sonucu (${u.title}): ${u.main}. Bunu kısa ve neşeli söyle.`;
+        }
       } else if (intent === 'image_gen') {
         playFillerNonBlocking('Fırçamı elime aldım, hayalindeki görseli çiziyorum!');
-        const promptText = userText.replace(/(resim çiz|görsel oluştur|fotoğraf oluştur|çiz bana|resmini çiz|bana)/gi, '').trim() || 'cute futuristic robot cat';
-        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=512&height=512&nologo=true&seed=${Math.floor(Math.random() * 9999)}`;
-        showStageWidget('image_gen', { url: imgUrl });
-        const ans = 'İşte istediğin görseli çizdim ve ekrana koydum! Nasıl olmuş?';
+        const engPrompt = translateImagePromptToEnglish(userText);
+        const seed = Math.floor(Math.random() * 99999);
+        const primaryUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(engPrompt)}?width=512&height=384&nologo=true&seed=${seed}`;
+        const fallbackUrls = [
+          `https://gen.pollinations.ai/image/${encodeURIComponent(engPrompt)}?width=512&height=384&seed=${seed}`,
+          `https://api.dicebear.com/9.x/glass/svg?seed=${encodeURIComponent(engPrompt)}`
+        ];
+        showStageWidget('image_gen', { url: primaryUrl, fallbacks: fallbackUrls, prompt: userText });
+        const ans = 'İşte istediğin görseli çizdim ve ekrana koydum! Beğendin mi?';
         state.messages.push({ role: 'assistant', content: ans, mood: 'love', ts: Date.now() });
         renderHistory();
         el.liveCaptionText.textContent = ans;
@@ -3288,20 +3579,16 @@ Kurallar:
           if (cleaned) el.liveCaptionText.textContent = cleaned;
         };
 
-        let rawReply = useGemini
-          ? await callGeminiChat(recent, liveToolContext, attachedImg)
-          : (usePollinations && !attachedImg
-              ? await callPollinationsChat(recent, liveToolContext)
-              : await callGroqChat(recent, liveToolContext, !liveToolContext && !attachedImg, streamPreview, attachedImg));
+        let rawReply = await callResilientBrain(recent, liveToolContext, !liveToolContext && !attachedImg, streamPreview, attachedImg);
 
         // Layer 2: If LLM requested [SEARCH: query], run live web search now!
         const searchMatch = rawReply.match(/\[SEARCH:\s*([^\]]+)\]/i);
-        if (searchMatch && !useGemini) {
+        if (searchMatch) {
           const searchQ = searchMatch[1].trim();
           playFillerNonBlocking(SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)]);
           const web = await fetchFreeWebResearch(searchQ);
           if (web.items.length > 0) showStageWidget('web', web);
-          rawReply = await callGroqChat(recent, web.contextText || 'Sonuç bulunamadı, genel bilginle yanıtla.', false, streamPreview, null);
+          rawReply = await callResilientBrain(recent, web.contextText || 'Sonuç bulunamadı, genel bilginle yanıtla.', false, streamPreview, null);
         }
 
         const { mood, text } = parseMoodAndText(rawReply);
