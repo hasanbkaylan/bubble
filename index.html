@@ -251,6 +251,11 @@
         <!-- Live Bubble Speech Card -->
         <div class="w-full max-w-md mt-3 px-2 shrink-0">
           <div id="liveCaptionCard" class="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur-xl px-4 py-3 text-center shadow-lg min-h-[68px] flex flex-col items-center justify-center">
+            <div id="visionPreviewChip" class="hidden items-center gap-2 mb-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30">
+              <img id="visionPreviewImg" src="" alt="Kamera" class="w-5 h-5 rounded-full object-cover" />
+              <span class="text-[10px] text-indigo-200 font-semibold">Görsel eklendi</span>
+              <button id="btnClearVision" type="button" class="text-[10px] text-rose-300 hover:text-white px-1">✕</button>
+            </div>
             <p id="userHeardPreview" class="hidden text-[11px] text-teal-300/90 mb-1 line-clamp-1 font-medium"></p>
             <p id="liveCaptionText" class="text-sm sm:text-[15px] text-slate-100 leading-relaxed line-clamp-4">
               Merhaba! Ben Bubble. Hava durumu, son maçlar, dolar/altın, saat, takvim veya güncel haberleri sorabilirsin!
@@ -288,6 +293,17 @@
             <rect x="6" y="6" width="12" height="12" rx="3" />
           </svg>
         </button>
+
+        <button id="btnCameraVision" type="button" class="flex flex-col items-center gap-1 group" title="Kamera / Görsel Analiz">
+          <div id="cameraIconWrap" class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95">
+            <svg class="w-5 h-5 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <span class="text-[10px] font-medium text-slate-400">Görsel</span>
+        </button>
+        <input id="cameraFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
 
         <button id="btnToggleKeyboard" type="button" class="flex flex-col items-center gap-1 group">
           <div id="keyboardIconWrap" class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center transition group-active:scale-95">
@@ -361,6 +377,20 @@
                   <button id="btnRefreshGroqModels" type="button" class="text-[11px] font-semibold text-indigo-300 hover:underline">API'den Çek</button>
                 </div>
                 <select id="selGroqModel" class="w-full px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none"></select>
+              </div>
+              <div class="pt-2 border-t border-white/10 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-[11px] font-bold text-teal-300">Canlı Zeka Motoru (Live Mode)</label>
+                  <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[10px] text-teal-300 underline">Gemini Key Al</a>
+                </div>
+                <select id="selBrainProvider" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none">
+                  <option value="groq">Groq (Hızlı Akış + Ücretsiz Web Arama)</option>
+                  <option value="gemini">Google Gemini 2.5 Flash (Canlı Google Arama + Görsel)</option>
+                </select>
+                <div>
+                  <label class="block text-[10px] text-slate-400 mb-1">Google Gemini API Key (Opsiyonel • Google Live için)</label>
+                  <input id="inpGeminiKey" type="password" placeholder="AIza... (opsiyonel)" autocomplete="off" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs text-white outline-none focus:border-teal-400" />
+                </div>
               </div>
             </section>
 
@@ -971,6 +1001,10 @@
       voiceFilter: 'all',
       previewingVoiceId: null,
       isSilentTesting: false,
+      brainProvider: 'groq',
+      geminiKey: '',
+      notes: [],
+      pendingImageDataUrl: null,
       activeWidget: null,
       messages: []
     };
@@ -990,12 +1024,14 @@
         if (!state.avatarBg) state.avatarBg = 'none';
         if (!state.sttEngine) state.sttEngine = 'hybrid';
         if (!state.vadSilenceSec) state.vadSilenceSec = 2.5;
+        if (!state.brainProvider) state.brainProvider = 'groq';
+        if (!Array.isArray(state.notes)) state.notes = [];
       } catch (e) {}
     }
 
     function saveState() {
       try {
-        const { status, previewingVoiceId, isSilentTesting, activeWidget, messages, ...persisted } = state;
+        const { status, previewingVoiceId, isSilentTesting, activeWidget, pendingImageDataUrl, messages, ...persisted } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
       } catch (e) {}
     }
@@ -1034,6 +1070,13 @@
       btnMic: document.getElementById('btnMic'),
       micIcon: document.getElementById('micIcon'),
       stopIcon: document.getElementById('stopIcon'),
+      btnCameraVision: document.getElementById('btnCameraVision'),
+      cameraFileInput: document.getElementById('cameraFileInput'),
+      visionPreviewChip: document.getElementById('visionPreviewChip'),
+      visionPreviewImg: document.getElementById('visionPreviewImg'),
+      btnClearVision: document.getElementById('btnClearVision'),
+      selBrainProvider: document.getElementById('selBrainProvider'),
+      inpGeminiKey: document.getElementById('inpGeminiKey'),
       btnToggleKeyboard: document.getElementById('btnToggleKeyboard'),
       keyboardIconWrap: document.getElementById('keyboardIconWrap'),
       toast: document.getElementById('toast'),
@@ -1541,6 +1584,46 @@
             <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
             <p class="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1 pr-6 truncate">💱 Canlı Piyasa</p>
             <div>${rows}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'timer') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-rose-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__stopBubbleTimer()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-rose-300 mb-1 pr-6 truncate">⏱️ ${data.label || 'Zamanlayıcı'}</p>
+            <p id="widgetTimerValue" class="text-2xl font-extrabold text-white tracking-tight tabular-nums">${data.formatted || '00:00'}</p>
+            <p class="text-[10px] text-slate-300 mt-0.5">Süre bitince sesli uyaracağım</p>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'notes') {
+        const list = (data.notes || []).slice(0, 5).map((n, idx) => `
+          <div class="flex items-center justify-between gap-2 py-1 border-b border-white/10 last:border-0 text-[11px]">
+            <span class="text-slate-100 truncate">• ${n}</span>
+            <button type="button" onclick="window.__deleteBubbleNote(${idx})" class="text-rose-300 text-[10px] shrink-0 px-1">Sil</button>
+          </div>`).join('') || '<p class="text-[11px] text-slate-400">Henüz not yok.</p>';
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-emerald-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1 pr-6 truncate">📝 Sesli Notlar (${(data.notes || []).length})</p>
+            <div>${list}</div>
+          </div>`;
+        el.stageWidgetContainer.innerHTML = inner;
+        return;
+      }
+
+      if (type === 'calc') {
+        inner = `
+          <div class="widget-animate-in relative rounded-3xl bg-white/[0.08] border border-sky-400/35 backdrop-blur-xl p-3.5 shadow-2xl">
+            <button type="button" onclick="window.__closeBubbleWidget()" class="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-white/10 text-slate-200 text-[11px] flex items-center justify-center hover:bg-white/20">✕</button>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1 pr-6 truncate">🧮 Akıllı Hesap</p>
+            <p class="text-[11px] text-slate-300 truncate">${data.expr || ''}</p>
+            <p class="text-xl font-extrabold text-white mt-0.5 tabular-nums">${data.result || ''}</p>
           </div>`;
         el.stageWidgetContainer.innerHTML = inner;
         return;
@@ -2182,8 +2265,137 @@
       return { items: items.slice(0, 8), contextText: sortedCtx.slice(0, 12).join('\n') };
     }
 
+    // Super-Assistant: Timer, Notes & Smart Calculator/Converter
+    let activeTimerHandle = null;
+    let activeTimerRemain = 0;
+
+    function formatTimerMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function stopBubbleTimer(silent = false) {
+      if (activeTimerHandle) {
+        clearInterval(activeTimerHandle);
+        activeTimerHandle = null;
+      }
+      activeTimerRemain = 0;
+      clearStageWidget();
+      if (!silent) showToast('Zamanlayıcı durduruldu.');
+    }
+    window.__stopBubbleTimer = () => stopBubbleTimer(false);
+
+    function startCountdownTimer(seconds, label = 'Zamanlayıcı') {
+      if (activeTimerHandle) clearInterval(activeTimerHandle);
+      activeTimerRemain = Math.max(1, Math.round(seconds));
+      showStageWidget('timer', { label, formatted: formatTimerMMSS(activeTimerRemain) });
+      activeTimerHandle = setInterval(() => {
+        activeTimerRemain--;
+        const valEl = document.getElementById('widgetTimerValue');
+        if (valEl) valEl.textContent = formatTimerMMSS(Math.max(0, activeTimerRemain));
+        if (activeTimerRemain <= 0) {
+          clearInterval(activeTimerHandle);
+          activeTimerHandle = null;
+          playThinkingChime();
+          setExpression('surprised');
+          const msg = `${label} süresi doldu!`;
+          el.liveCaptionText.textContent = msg;
+          speakText(msg, false);
+        }
+      }, 1000);
+    }
+
+    function parseTimerRequest(text) {
+      const q = text.toLowerCase();
+      if (!/(sayaç|zamanlayıcı|alarm|kronometre|geri sayım|hatırlat)/.test(q)) return null;
+      const mMin = q.match(/(\d+)\s*(dakika|dk)/);
+      const mSec = q.match(/(\d+)\s*(saniye|sn)/);
+      const mHr = q.match(/(\d+)\s*(saat)/);
+      const totalSec = (mHr ? parseInt(mHr[1], 10) * 3600 : 0) + (mMin ? parseInt(mMin[1], 10) * 60 : 0) + (mSec ? parseInt(mSec[1], 10) : 0);
+      if (totalSec <= 0) return null;
+      return { seconds: totalSec, label: 'Zamanlayıcı' };
+    }
+
+    window.__deleteBubbleNote = (idx) => {
+      state.notes.splice(idx, 1);
+      saveState();
+      showStageWidget('notes', { notes: state.notes });
+    };
+
+    function handleNotesIntent(text) {
+      const q = text.toLowerCase();
+      if (/(notları temizle|notları sil|listeyi temizle)/.test(q)) {
+        state.notes = [];
+        saveState();
+        showStageWidget('notes', { notes: state.notes });
+        return 'Tüm notlarını temizledim.';
+      }
+      if (/(notlarım|notları göster|listem|listeyi göster|neler yazmıştım)/.test(q)) {
+        showStageWidget('notes', { notes: state.notes });
+        return state.notes.length
+          ? `Kayıtlı ${state.notes.length} notun var: ${state.notes.slice(0, 4).join(', ')}.`
+          : 'Henüz kayıtlı bir notun yok, eklememi istersen söylemen yeterli.';
+      }
+      const m = text.match(/(?:not al|not ekle|listeye ekle|hatırlatma ekle|kaydet)\s*[:\-]?\s*(.+)/i);
+      if (m && m[1]) {
+        const item = m[1].trim();
+        state.notes.unshift(item);
+        if (state.notes.length > 20) state.notes.pop();
+        saveState();
+        showStageWidget('notes', { notes: state.notes });
+        return `Notlarına ekledim: ${item}`;
+      }
+      return null;
+    }
+
+    function tryLocalCalcOrConvert(text) {
+      const q = text.toLowerCase().replace(/,/g, '.');
+      // Percent: "2500'ün yüzde 20'si"
+      const pct = q.match(/(\d+(?:\.\d+)?)[^\d]{1,12}yüzde\s*(\d+(?:\.\d+)?)/);
+      if (pct) {
+        const a = parseFloat(pct[1]), b = parseFloat(pct[2]);
+        const res = (a * b) / 100;
+        return { expr: `${a} × %${b}`, result: res.toLocaleString('tr-TR', { maximumFractionDigits: 4 }) };
+      }
+      // Units: km/mil, kg/lb, c/f
+      const unit = q.match(/(\d+(?:\.\d+)?)\s*(mil|km|kilometre|kg|kilo|pound|lb|metre|cm)\s*(?:kaç|ne kadar)?\s*(km|kilometre|mil|pound|lb|kg|kilo|cm|metre)/);
+      if (unit) {
+        const val = parseFloat(unit[1]);
+        const from = unit[2], to = unit[3];
+        let out = null;
+        if (from === 'mil' && (to === 'km' || to === 'kilometre')) out = `${(val * 1.60934).toFixed(2)} km`;
+        else if ((from === 'km' || from === 'kilometre') && to === 'mil') out = `${(val / 1.60934).toFixed(2)} mil`;
+        else if ((from === 'kg' || from === 'kilo') && (to === 'pound' || to === 'lb')) out = `${(val * 2.20462).toFixed(2)} lb`;
+        else if ((from === 'pound' || from === 'lb') && (to === 'kg' || to === 'kilo')) out = `${(val / 2.20462).toFixed(2)} kg`;
+        else if (from === 'metre' && to === 'cm') out = `${(val * 100).toFixed(1)} cm`;
+        else if (from === 'cm' && to === 'metre') out = `${(val / 100).toFixed(3)} m`;
+        if (out) return { expr: `${val} ${from} → ${to}`, result: out };
+      }
+      // Arithmetic: normalize Turkish words
+      let expr = q
+        .replace(/çarpı|kere|x/g, '*')
+        .replace(/bölü/g, '/')
+        .replace(/artı/g, '+')
+        .replace(/eksi/g, '-')
+        .replace(/[^0-9+\-*/().\s]/g, ' ')
+        .trim();
+      if (/^\d+(?:\.\d+)?\s*[+\-*/]\s*\d+/.test(expr) && /^[0-9+\-*/().\s]+$/.test(expr)) {
+        try {
+          const val = Function(`"use strict"; return (${expr});`)();
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            return { expr, result: val.toLocaleString('tr-TR', { maximumFractionDigits: 4 }) };
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
     function detectLocalIntent(text) {
       const q = text.toLowerCase();
+      if (/(sayaç|zamanlayıcı|alarm|geri sayım)/.test(q) && /\d+/.test(q)) return 'timer';
+      if (/(not al|not ekle|listeye ekle|notlarım|notları göster|notları temizle|notları sil)/.test(q)) return 'notes';
+      if (tryLocalCalcOrConvert(text)) return 'calc';
       if (/\b(saat kaç|saati söyle|saat ne|kaç oldu saat)\b/.test(q)) return 'clock';
       if (/\b(bugün günlerden|hangi gün|tarih ne|bugünün tarihi|ayın kaçı|takvim)\b/.test(q)) return 'calendar';
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
@@ -2518,7 +2730,63 @@ Kurallar:
       playThinkingChime();
     }
 
-    async function callGroqChat(recentMessages, liveToolContext, allowSearchDirective) {
+    async function callGeminiChat(recentMessages, liveToolContext, imageDataUrl = null) {
+      const contents = recentMessages.map((m, idx) => {
+        const parts = [{ text: m.content }];
+        if (idx === recentMessages.length - 1 && m.role === 'user' && imageDataUrl) {
+          const base64 = imageDataUrl.split(',')[1];
+          const mime = (imageDataUrl.match(/^data:(.*?);base64/) || [])[1] || 'image/jpeg';
+          parts.push({ inline_data: { mime_type: mime, data: base64 } });
+        }
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: buildSystemPrompt(liveToolContext, false) }] },
+          contents,
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: liveToolContext ? 0.25 : 0.75, maxOutputTokens: 220 }
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Gemini ${res.status}: ${errText.slice(0, 90)}`);
+      }
+      const data = await res.json();
+      const cand = data.candidates?.[0];
+      const text = cand?.content?.parts?.map(p => p.text || '').join('') || '[MOOD:unsure] Yanıt alınamadı.';
+      const chunks = cand?.groundingMetadata?.groundingChunks || [];
+      if (chunks.length > 0) {
+        const items = chunks.filter(c => c.web?.uri).slice(0, 3).map(c => ({
+          title: c.web.title || 'Google Arama',
+          source: 'Google Live Grounding',
+          url: c.web.uri
+        }));
+        if (items.length > 0) showStageWidget('web', { items });
+      }
+      return text;
+    }
+
+    async function callGroqChat(recentMessages, liveToolContext, allowSearchDirective, onStreamDelta = null, imageDataUrl = null) {
+      const visionModel = (state.groqModels || []).find(m => /scout|vision|maverick/i.test(m.id))?.id || 'meta-llama/llama-4-scout-17b-16e-instruct';
+      const chosenModel = imageDataUrl ? visionModel : state.groqModel;
+
+      const apiMessages = recentMessages.map((m, idx) => {
+        if (idx === recentMessages.length - 1 && m.role === 'user' && imageDataUrl) {
+          return {
+            role: 'user',
+            content: [
+              { type: 'text', text: m.content },
+              { type: 'image_url', image_url: { url: imageDataUrl } }
+            ]
+          };
+        }
+        return m;
+      });
+
+      const useStream = Boolean(onStreamDelta) && !imageDataUrl;
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -2526,12 +2794,13 @@ Kurallar:
           Authorization: `Bearer ${state.groqKey}`
         },
         body: JSON.stringify({
-          model: state.groqModel,
+          model: chosenModel,
           temperature: liveToolContext ? 0.22 : 0.78,
-          max_tokens: 180,
+          max_tokens: 200,
+          stream: useStream,
           messages: [
             { role: 'system', content: buildSystemPrompt(liveToolContext, allowSearchDirective) },
-            ...recentMessages
+            ...apiMessages
           ]
         })
       });
@@ -2539,17 +2808,51 @@ Kurallar:
         const errText = await res.text();
         throw new Error(`Groq ${res.status}: ${errText.slice(0, 90)}`);
       }
-      const data = await res.json();
-      return data.choices?.[0]?.message?.content || '[MOOD:unsure] Bir sorun oluştu.';
+      if (!useStream) {
+        const data = await res.json();
+        return data.choices?.[0]?.message?.content || '[MOOD:unsure] Bir sorun oluştu.';
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let full = '';
+      let buffer = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const payload = trimmed.slice(5).trim();
+          if (payload === '[DONE]') break;
+          try {
+            const json = JSON.parse(payload);
+            const delta = json.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              full += delta;
+              onStreamDelta(full);
+            }
+          } catch (e) {}
+        }
+      }
+      return full || '[MOOD:unsure] Yanıt alınamadı.';
     }
 
     async function handleUserMessage(userText) {
       await ensureAudioAwake();
-      if (!state.groqKey) {
-        showToast('Önce Ayarlar’dan Groq API anahtarını gir.');
+      const useGemini = state.brainProvider === 'gemini' && Boolean(state.geminiKey);
+      if (!useGemini && !state.groqKey) {
+        showToast('Önce Ayarlar’dan Groq veya Gemini API anahtarını gir.');
         openSettings();
         return;
       }
+
+      const attachedImg = state.pendingImageDataUrl;
+      state.pendingImageDataUrl = null;
+      if (el.visionPreviewChip) el.visionPreviewChip.classList.add('hidden');
 
       el.userHeardPreview.textContent = `Sen: "${userText}"`;
       el.userHeardPreview.classList.remove('hidden');
@@ -2557,10 +2860,38 @@ Kurallar:
       state.messages.push({ role: 'user', content: userText, ts: Date.now() });
       renderHistory();
 
-      const intent = detectLocalIntent(userText);
+      const intent = attachedImg ? 'vision' : detectLocalIntent(userText);
       let liveToolContext = '';
 
-      if (intent === 'clock') {
+      if (intent === 'timer') {
+        const parsed = parseTimerRequest(userText);
+        if (parsed) {
+          startCountdownTimer(parsed.seconds, parsed.label);
+          const reply = `${Math.round(parsed.seconds)} saniyelik zamanlayıcıyı başlattım!`;
+          state.messages.push({ role: 'assistant', content: reply, mood: 'happy', ts: Date.now() });
+          renderHistory();
+          el.liveCaptionText.textContent = reply;
+          setExpression('happy');
+          await speakText(reply, false);
+          return;
+        }
+      } else if (intent === 'notes') {
+        const noteReply = handleNotesIntent(userText);
+        if (noteReply) {
+          state.messages.push({ role: 'assistant', content: noteReply, mood: 'happy', ts: Date.now() });
+          renderHistory();
+          el.liveCaptionText.textContent = noteReply;
+          setExpression('happy');
+          await speakText(noteReply, false);
+          return;
+        }
+      } else if (intent === 'calc') {
+        const calc = tryLocalCalcOrConvert(userText);
+        if (calc) {
+          showStageWidget('calc', calc);
+          liveToolContext = `Hesap sonucu hazır: ${calc.expr} = ${calc.result}. Bunu kısa ve tatlı bir şekilde söyle.`;
+        }
+      } else if (intent === 'clock') {
         showStageWidget('clock', {});
         const now = new Date();
         liveToolContext = `Kullanıcı saati sordu. Şu an saat ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}. Köşeye çekilip saati ekranda gösterdin, esprili veya tatlı bir şekilde saati söyle.`;
@@ -2610,16 +2941,24 @@ Kurallar:
 
       try {
         const recent = state.messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
-        let rawReply = await callGroqChat(recent, liveToolContext, !liveToolContext);
+        const streamPreview = (partialRaw) => {
+          if (/\[SEARCH:/i.test(partialRaw)) return;
+          const cleaned = partialRaw.replace(/^\s*\[MOOD:[a-zA-Z]+\]\s*/i, '').trim();
+          if (cleaned) el.liveCaptionText.textContent = cleaned;
+        };
+
+        let rawReply = useGemini
+          ? await callGeminiChat(recent, liveToolContext, attachedImg)
+          : await callGroqChat(recent, liveToolContext, !liveToolContext && !attachedImg, streamPreview, attachedImg);
 
         // Layer 2: If LLM requested [SEARCH: query], run live web search now!
         const searchMatch = rawReply.match(/\[SEARCH:\s*([^\]]+)\]/i);
-        if (searchMatch) {
+        if (searchMatch && !useGemini) {
           const searchQ = searchMatch[1].trim();
           playFillerNonBlocking(SEARCH_FILLER_LINES[Math.floor(Math.random() * SEARCH_FILLER_LINES.length)]);
           const web = await fetchFreeWebResearch(searchQ);
           if (web.items.length > 0) showStageWidget('web', web);
-          rawReply = await callGroqChat(recent, web.contextText || 'Sonuç bulunamadı, genel bilginle yanıtla.', false);
+          rawReply = await callGroqChat(recent, web.contextText || 'Sonuç bulunamadı, genel bilginle yanıtla.', false, streamPreview, null);
         }
 
         const { mood, text } = parseMoodAndText(rawReply);
@@ -3198,6 +3537,8 @@ Kurallar:
 
     function openSettings() {
       el.inpGroqKey.value = state.groqKey;
+      if (el.selBrainProvider) el.selBrainProvider.value = state.brainProvider || 'groq';
+      if (el.inpGeminiKey) el.inpGeminiKey.value = state.geminiKey || '';
       populateGroqModels();
       el.inpElevenKey.value = state.elevenKey;
       el.selElevenModel.value = state.elevenModel;
@@ -3249,6 +3590,55 @@ Kurallar:
         if (state.status === 'listening') stopListening();
         else if (state.status === 'speaking') { stopAllAudioPlayback(); startListening(); }
         else if (state.status === 'idle') startListening();
+      });
+
+      // Live Mode Barge-In: tap Blobatar while speaking to interrupt immediately
+      el.avatarStage.addEventListener('click', () => {
+        if (state.status === 'speaking') {
+          stopAllAudioPlayback();
+          startListening();
+          showToast('Dinliyorum...');
+        }
+      });
+
+      el.btnCameraVision.addEventListener('click', () => {
+        el.cameraFileInput.click();
+      });
+
+      el.btnClearVision.addEventListener('click', () => {
+        state.pendingImageDataUrl = null;
+        el.visionPreviewChip.classList.add('hidden');
+      });
+
+      el.cameraFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 768;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            state.pendingImageDataUrl = dataUrl;
+            el.visionPreviewImg.src = dataUrl;
+            el.visionPreviewChip.classList.remove('hidden');
+            el.visionPreviewChip.classList.add('flex');
+            handleUserMessage('Bu görselde ne görüyorsun? Kısaca anlat ve yardımcı ol.');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
       });
 
       el.btnHandsFree.addEventListener('click', () => {
@@ -3442,6 +3832,8 @@ Kurallar:
       el.btnSaveSettings.addEventListener('click', () => {
         state.groqKey = el.inpGroqKey.value.trim();
         state.groqModel = el.selGroqModel.value;
+        state.brainProvider = el.selBrainProvider ? el.selBrainProvider.value : 'groq';
+        state.geminiKey = el.inpGeminiKey ? el.inpGeminiKey.value.trim() : '';
         state.elevenKey = el.inpElevenKey.value.trim();
         state.elevenModel = el.selElevenModel.value;
         state.stability = Number(el.rngStability.value);
