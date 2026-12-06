@@ -374,24 +374,24 @@
                   <p class="text-[11px] font-bold text-white">ElevenLabs</p>
                   <p class="text-[10px] text-slate-400">Ultra Doğal • API Key</p>
                 </button>
-                <button type="button" data-tts="puter-openai" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">OpenAI TTS (Puter)</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Doğal TR</p>
-                </button>
-                <button type="button" data-tts="puter-polly" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">AWS Polly (Puter)</p>
-                  <p class="text-[10px] text-slate-400">API'siz • Filiz TR</p>
+                <button type="button" data-tts="bubble-cute" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">Bubble Tatlı Ton</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Neşeli &amp; Hızlı</p>
                 </button>
                 <button type="button" data-tts="browser" class="tts-card p-2.5 rounded-xl border text-left transition">
-                  <p class="text-[11px] font-bold text-white">Tarayıcı / Google</p>
-                  <p class="text-[10px] text-slate-400">Cihaz Sesi • Anlık</p>
+                  <p class="text-[11px] font-bold text-white">Google / Cihaz TTS</p>
+                  <p class="text-[10px] text-slate-400">API'siz • Doğal TR</p>
+                </button>
+                <button type="button" data-tts="openai-custom" class="tts-card p-2.5 rounded-xl border text-left transition">
+                  <p class="text-[11px] font-bold text-white">OpenAI / Özel TTS</p>
+                  <p class="text-[10px] text-slate-400">API Key • tts-1 / Kokoro</p>
                 </button>
               </div>
               <div id="extraTtsVoiceRow" class="grid grid-cols-2 gap-2 pt-1">
                 <div>
-                  <label class="block text-[10px] text-slate-400 mb-1">OpenAI (Puter) Ses</label>
+                  <label class="block text-[10px] text-slate-400 mb-1">OpenAI Ses (Özel TTS)</label>
                   <select id="selOpenAiVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
-                    <option value="nova">nova (Sıcak Kadın • TR)</option>
+                    <option value="nova">nova (Sıcak Kadın)</option>
                     <option value="shimmer">shimmer (Yumuşak Kadın)</option>
                     <option value="alloy">alloy (Dengeli)</option>
                     <option value="echo">echo (Erkek)</option>
@@ -400,13 +400,8 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[10px] text-slate-400 mb-1">AWS Polly (Puter) Ses</label>
-                  <select id="selPollyVoice" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none">
-                    <option value="Filiz">Filiz (Türkçe Kadın)</option>
-                    <option value="Joanna">Joanna (EN Kadın)</option>
-                    <option value="Matthew">Matthew (EN Erkek)</option>
-                    <option value="Amy">Amy (UK Kadın)</option>
-                  </select>
+                  <label class="block text-[10px] text-slate-400 mb-1">OpenAI / Özel TTS Key</label>
+                  <input id="inpOpenAiTtsKey" type="password" placeholder="sk-... (opsiyonel)" autocomplete="off" class="w-full px-2.5 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-[11px] text-white outline-none" />
                 </div>
               </div>
               <div>
@@ -937,7 +932,7 @@
       groqModel: 'llama-3.3-70b-versatile',
       groqModels: [...DEFAULT_GROQ_MODELS],
       ttsEngine: 'elevenlabs',
-      pollyVoice: 'Filiz',
+      openAiTtsKey: '',
       openAiVoice: 'nova',
       browserVoiceName: '',
       sttEngine: 'hybrid',
@@ -2049,6 +2044,72 @@
             }).catch(() => {})
         );
       }
+      if (/tatil|bayram|resmi tatil/i.test(query)) {
+        extraP.push(
+          fetch('https://date.nager.at/api/v3/NextPublicHolidays/TR')
+            .then(r => r.json()).then(arr => {
+              (arr || []).slice(0, 3).forEach(h => {
+                pushResearchItem(items, contextLines, { title: `${h.localName} (${h.date})`, url: 'https://date.nager.at', source: 'Resmi Tatiller TR' }, `[Resmi Tatil]: ${h.date} - ${h.localName}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      if (/f1|formula|yarış|verstappen|hamilton|leclerc/i.test(query)) {
+        extraP.push(
+          fetch('https://api.jolpi.ca/ergast/f1/current/last/results.json')
+            .then(r => r.json()).then(d => {
+              const race = d?.MRData?.RaceTable?.Races?.[0];
+              if (race) {
+                const top3 = (race.Results || []).slice(0, 3).map(x => `${x.position}.${x.Driver?.familyName}`).join(', ');
+                pushResearchItem(items, contextLines, { title: `F1 Son Yarış: ${race.raceName} (${top3})`, url: race.url || 'https://www.formula1.com', source: `Jolpica F1 • ${race.date}` }, `[F1 Son Yarış ${race.date}]: ${race.raceName} ilk 3: ${top3}`);
+              }
+            }).catch(() => {})
+        );
+      }
+      if (/kitap|yazar|roman/i.test(query)) {
+        extraP.push(
+          fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(cleanQ)}&limit=2`)
+            .then(r => r.json()).then(d => {
+              (d?.docs || []).slice(0, 2).forEach(b => {
+                if (b.title) pushResearchItem(items, contextLines, { title: `${b.title} (${(b.author_name || [])[0] || ''})`, url: `https://openlibrary.org${b.key || ''}`, source: 'OpenLibrary' }, `[Kitap]: ${b.title} - Yazar: ${(b.author_name || []).join(', ')}, Yıl: ${b.first_publish_year || ''}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      if (/ülke|başkent|nüfus/i.test(query)) {
+        extraP.push(
+          fetch(`https://restcountries.com/v3.1/name/${encodeURIComponent(cleanQ)}`)
+            .then(r => r.json()).then(arr => {
+              const c = Array.isArray(arr) ? arr[0] : null;
+              if (c?.name?.common) {
+                pushResearchItem(items, contextLines, { title: `${c.name.common} • Başkent: ${(c.capital || [])[0] || '-'}`, url: c.maps?.googleMaps || 'https://restcountries.com', source: 'RestCountries' }, `[Ülke]: ${c.name.common}, Başkent: ${(c.capital || []).join(', ')}, Nüfus: ${Number(c.population || 0).toLocaleString('tr-TR')}`);
+              }
+            }).catch(() => {})
+        );
+      }
+      if (/gündem|popüler|trend|bugün|tarihte bugün/i.test(query)) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        extraP.push(
+          fetch(`https://tr.wikipedia.org/api/rest_v1/feed/featured/${yyyy}/${mm}/${dd}`)
+            .then(r => r.json()).then(d => {
+              (d?.mostread?.articles || []).slice(0, 3).forEach(a => {
+                if (a.normalizedtitle) pushResearchItem(items, contextLines, { title: a.normalizedtitle, url: a.content_urls?.desktop?.page || 'https://tr.wikipedia.org', source: 'Wikipedia TR Trend' }, `[Wikipedia TR Trend]: ${a.normalizedtitle} - ${(a.extract || '').slice(0, 160)}`);
+              });
+            }).catch(() => {})
+        );
+      }
+      // Always query Wikidata TR for entities/people/titles
+      extraP.push(
+        fetch(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(cleanQ)}&language=tr&format=json&limit=2&origin=*`)
+          .then(r => r.json()).then(d => {
+            (d?.search || []).forEach(e => {
+              if (e.label && e.description) pushResearchItem(items, contextLines, { title: `${e.label}: ${e.description}`, url: e.concepturi || 'https://www.wikidata.org', source: 'Wikidata TR' }, `[Wikidata TR]: ${e.label} — ${e.description}`);
+            });
+          }).catch(() => {})
+      );
 
       // 7) HackerNews Algolia (Tech/AI) + OpenAlex (Bilim/Araştırma)
       const hnP = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(cleanQ)}&hitsPerPage=2`)
@@ -2080,7 +2141,7 @@
       if (/\b(hava durumu|hava nasıl|yağmur|sıcaklık|kaç derece|kar yağ|güneşli)\b/.test(q)) return 'weather';
       if (/\b(dolar|euro|altın|gram altın|btc|bitcoin|ethereum|kur|döviz)\b/.test(q)) return 'finance';
       if (/\b(maç|maçı|skor|kaç kaç|süper lig|galatasaray|fenerbahçe|beşiktaş|trabzonspor|başakşehir|samsunspor|göztepe|bjk|gs|fb|ts|şampiyonlar ligi|premier lig|nba|derbi|fikstür|puan durumu|real madrid|barcelona|arsenal|liverpool|chelsea|bayern|psg|inter|kiminle oynuyor)\b/.test(q)) return 'sports';
-      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|deprem|uzay|nasa|spacex|dizi|film|bilim|kimdir|kim|bakanı|bakanımız|başkanı|cumhurbaşkanı|nedir|neden|nasıl çalışır|kaç yılında|fiyatı|ne kadar|güncel|kim kazandı|ne oldu|son durum|şu anki)\b/.test(q)) return 'web';
+      if (/\b(araştır|google|internette|internetten|haber|gündem|son dakika|deprem|uzay|nasa|spacex|dizi|film|bilim|tatil|bayram|f1|formula|yarış|kitap|yazar|ülke|başkent|nüfus|popüler|trend|tarihte bugün|kimdir|kim|bakanı|bakanımız|başkanı|cumhurbaşkanı|nedir|neden|nasıl çalışır|kaç yılında|fiyatı|ne kadar|güncel|kim kazandı|ne oldu|son durum|şu anki)\b/.test(q)) return 'web';
       return 'chat';
     }
 
@@ -2540,21 +2601,24 @@ Kurallar:
       }
     }
 
-    async function speakWithPuter(text, mode, isFiller) {
-      if (typeof puter === 'undefined' || !puter?.ai?.txt2speech) {
-        throw new Error('Puter SDK yüklenemedi');
-      }
-      const opts = mode === 'puter-openai'
-        ? { provider: 'openai', model: 'gpt-4o-mini-tts', voice: state.openAiVoice || 'nova' }
-        : { provider: 'aws-polly', voice: state.pollyVoice || 'Filiz', engine: 'neural', language: state.pollyVoice === 'Filiz' ? 'tr-TR' : 'en-US' };
-
-      const audioEl = await Promise.race([
-        puter.ai.txt2speech(text, opts),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('Puter TTS zaman aşımı')), 10000))
-      ]);
-      if (!audioEl || !audioEl.src) throw new Error('Puter ses döndürmedi');
+    async function speakWithOpenAiCustom(text, isFiller) {
+      if (!state.openAiTtsKey) throw new Error('OpenAI TTS anahtarı girilmedi');
+      const res = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.openAiTtsKey}`
+        },
+        body: JSON.stringify({
+          model: 'tts-1',
+          voice: state.openAiVoice || 'nova',
+          input: text
+        })
+      });
+      if (!res.ok) throw new Error(`OpenAI TTS ${res.status}`);
+      const arr = await res.arrayBuffer();
       await new Promise(resolve => {
-        playAudioElementClean(audioEl.src, false, () => {
+        playAudioArrayBufferZeroCutoff(arr, () => {
           finishSpeaking(isFiller);
           resolve();
         });
@@ -2569,25 +2633,21 @@ Kurallar:
 
       const engine = state.ttsEngine || 'elevenlabs';
 
-      if (engine === 'browser') {
-        return speakWithBrowserFallback(text, isFiller);
+      if (engine === 'browser' || engine === 'bubble-cute') {
+        return speakWithBrowserFallback(text, isFiller, engine === 'bubble-cute');
       }
 
-      if (engine === 'puter-openai' || engine === 'puter-polly') {
+      if (engine === 'openai-custom') {
         try {
-          return await speakWithPuter(text, engine, isFiller);
+          return await speakWithOpenAiCustom(text, isFiller);
         } catch (err) {
-          if (!isFiller) showToast('Puter TTS kullanılamadı, cihaz sesine geçildi.');
-          return speakWithBrowserFallback(text, isFiller);
+          if (!isFiller) showToast('OpenAI TTS hatası, cihaz sesine geçildi.');
+          return speakWithBrowserFallback(text, isFiller, true);
         }
       }
 
       if (!state.elevenKey) {
-        try {
-          return await speakWithPuter(text, 'puter-openai', isFiller);
-        } catch (e) {
-          return speakWithBrowserFallback(text, isFiller);
-        }
+        return speakWithBrowserFallback(text, isFiller, true);
       }
 
       try {
@@ -2628,7 +2688,7 @@ Kurallar:
       }
     }
 
-    function speakWithBrowserFallback(text, isFiller = false) {
+    function speakWithBrowserFallback(text, isFiller = false, cuteTone = false) {
       return new Promise(resolve => {
         let done = false;
         const complete = () => {
@@ -2673,6 +2733,8 @@ Kurallar:
           const utter = new SpeechSynthesisUtterance(chunks[idx++]);
           utter.lang = targetLang;
           if (preferredVoice) utter.voice = preferredVoice;
+          if (cuteTone) { utter.pitch = 1.16; utter.rate = Math.min(1.15, Number(state.speed || 1) * 1.05); }
+          else { utter.rate = Number(state.speed || 1); }
           window._activeUtter = utter;
 
           utter.onstart = () => {
@@ -3088,9 +3150,9 @@ Kurallar:
       updateSelectedVoiceSummary();
       renderTtsCards();
       populateBrowserVoices();
-      const selPolly = document.getElementById('selPollyVoice');
+      const inpOpenAiKey = document.getElementById('inpOpenAiTtsKey');
       const selOpenAi = document.getElementById('selOpenAiVoice');
-      if (selPolly) selPolly.value = state.pollyVoice || 'Filiz';
+      if (inpOpenAiKey) inpOpenAiKey.value = state.openAiTtsKey || '';
       if (selOpenAi) selOpenAi.value = state.openAiVoice || 'nova';
       renderSttCards();
       el.rngStability.value = state.stability; el.valStability.textContent = Number(state.stability).toFixed(2);
@@ -3232,7 +3294,7 @@ Kurallar:
         renderTtsCards();
         showToast('Ses motoru değiştirildi!');
       });
-      document.getElementById('selPollyVoice')?.addEventListener('change', e => { state.pollyVoice = e.target.value; saveState(); });
+      document.getElementById('inpOpenAiTtsKey')?.addEventListener('input', e => { state.openAiTtsKey = e.target.value.trim(); saveState(); });
       document.getElementById('selOpenAiVoice')?.addEventListener('change', e => { state.openAiVoice = e.target.value; saveState(); });
       document.getElementById('selBrowserVoice')?.addEventListener('change', e => { state.browserVoiceName = e.target.value; saveState(); });
 
